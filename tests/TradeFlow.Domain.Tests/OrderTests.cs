@@ -137,5 +137,79 @@ namespace TradeFlow.Domain.Tests
             // Assert
             Assert.Equal(expected, order.Symbol);
         }
+
+
+        [Fact]
+        public void Create_InvalidOrderSide_ThrowsException()
+        {
+            // Arrange
+            var invalidSide = (OrderSide)999;
+
+            // Act
+            var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+                Order.Create(
+                    "AAPL",
+                    invalidSide,
+                    OrderType.Market,
+                    10m));
+
+            // Assert
+            Assert.Equal("side", exception.ParamName);
+        }
+
+        [Fact]
+        public void Create_InvalidOrderType_ThrowsException()
+        {
+            // Arrange
+            var invalidType = (OrderType)999;
+
+            // Act
+            var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
+                Order.Create(
+                    "AAPL",
+                    OrderSide.Buy,
+                    invalidType,
+                    10m));
+
+            // Assert
+            Assert.Equal("type", exception.ParamName);
+        }
+
+        [Fact]
+        public void MarkSubmitted_PendingOrder_ChangesStatusToSubmitted()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                10m);
+
+            // Act
+            order.MarkSubmitted();
+
+            // Assert
+            Assert.Equal(OrderStatus.Submitted, order.Status);
+        }
+
+        [Fact]
+        public void MarkSubmitted_AlreadySubmittedOrder_ThrowsException()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                10m);
+
+            order.MarkSubmitted();
+
+            // Act
+            Assert.Throws<InvalidOperationException>(() =>
+                order.MarkSubmitted());
+
+            // Assert
+            Assert.Equal(OrderStatus.Submitted, order.Status);
+        }
     }
 }

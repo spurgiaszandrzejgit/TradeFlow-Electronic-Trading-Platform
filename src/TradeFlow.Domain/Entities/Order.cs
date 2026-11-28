@@ -76,5 +76,16 @@ namespace TradeFlow.Domain.Entities
                 quantity,
                 limitPrice);
         }
+
+        public void MarkSubmitted()
+        {
+            if (Status != OrderStatus.Pending)
+            {
+                throw new InvalidOperationException(
+                    $"Cannot submit order in status {Status}.");
+            }
+
+            Status = OrderStatus.Submitted;
+        }
     }
 }
