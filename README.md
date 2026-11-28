@@ -1328,7 +1328,9 @@ flowchart TD
     style P1 fill:#fef3c7,stroke:#d97706,color:#92400e
 ```
 
-Current focus: finalizing Phase 1 — Domain Layer.
+Current focus: Phase 2 — Application Layer.
+The Create Order use case and initial application
+unit tests are implemented.
 
 ---
 

@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using TradeFlow.Application.Abstractions.Persistence;
+﻿using TradeFlow.Application.Abstractions.Persistence;
 using TradeFlow.Domain.Entities;
 
 namespace TradeFlow.Application.Orders.Commands.CreateOrder

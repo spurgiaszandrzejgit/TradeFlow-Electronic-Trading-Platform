@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using TradeFlow.Domain.Enums;
+﻿using TradeFlow.Domain.Enums;
 
 namespace TradeFlow.Application.Orders.Commands.CreateOrder
 {
