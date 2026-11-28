@@ -1,8 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using TradeFlow.Domain.Enums;
 
-namespace TradeFlow.Domain.Enums
+namespace TradeFlow.Domain.Entities
 {
     public sealed class Order
     {

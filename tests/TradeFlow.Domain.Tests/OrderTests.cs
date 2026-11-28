@@ -1,4 +1,5 @@
-﻿using TradeFlow.Domain.Enums;
+﻿using TradeFlow.Domain.Entities;
+using TradeFlow.Domain.Enums;
 
 namespace TradeFlow.Domain.Tests
 {
