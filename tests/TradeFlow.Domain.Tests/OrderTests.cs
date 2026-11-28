@@ -367,5 +367,225 @@ namespace TradeFlow.Domain.Tests
             Assert.Equal(0m, order.RemainingQuantity);
             Assert.Equal(OrderStatus.Filled, order.Status);
         }
+
+        [Fact]
+        public void Cancel_PendingOrder_ChangesStatusToCancelled()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            // Act
+            order.Cancel();
+
+            // Assert
+            Assert.Equal(OrderStatus.Cancelled, order.Status);
+            Assert.Equal(0m, order.FilledQuantity);
+            Assert.Equal(100m, order.RemainingQuantity);
+        }
+
+        [Fact]
+        public void Cancel_SubmittedOrder_ChangesStatusToCancelled()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            order.MarkSubmitted();
+
+            // Act
+            order.Cancel();
+
+            // Assert
+            Assert.Equal(OrderStatus.Cancelled, order.Status);
+            Assert.Equal(0m, order.FilledQuantity);
+            Assert.Equal(100m, order.RemainingQuantity);
+        }
+
+        [Fact]
+        public void Cancel_PartiallyFilledOrder_PreservesExecutedQuantity()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            order.MarkSubmitted();
+            order.ApplyExecution(40m);
+
+            // Act
+            order.Cancel();
+
+            // Assert
+            Assert.Equal(OrderStatus.Cancelled, order.Status);
+            Assert.Equal(100m, order.Quantity);
+            Assert.Equal(40m, order.FilledQuantity);
+            Assert.Equal(60m, order.RemainingQuantity);
+        }
+
+        [Fact]
+        public void Cancel_FilledOrder_ThrowsException()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            order.MarkSubmitted();
+            order.ApplyExecution(100m);
+
+            // Act
+            Assert.Throws<InvalidOperationException>(() =>
+                order.Cancel());
+
+            // Assert
+            Assert.Equal(OrderStatus.Filled, order.Status);
+            Assert.Equal(100m, order.FilledQuantity);
+        }
+
+        [Fact]
+        public void Cancel_AlreadyCancelledOrder_ThrowsException()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            order.Cancel();
+
+            // Act
+            Assert.Throws<InvalidOperationException>(() =>
+                order.Cancel());
+
+            // Assert
+            Assert.Equal(OrderStatus.Cancelled, order.Status);
+        }
+
+        [Fact]
+        public void Reject_PendingOrder_ChangesStatusToRejected()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            // Act
+            order.Reject();
+
+            // Assert
+            Assert.Equal(OrderStatus.Rejected, order.Status);
+            Assert.Equal(0m, order.FilledQuantity);
+        }
+
+        [Fact]
+        public void Reject_SubmittedOrder_ChangesStatusToRejected()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            order.MarkSubmitted();
+
+            // Act
+            order.Reject();
+
+            // Assert
+            Assert.Equal(OrderStatus.Rejected, order.Status);
+            Assert.Equal(0m, order.FilledQuantity);
+        }
+
+        [Fact]
+        public void Reject_PartiallyFilledOrder_ThrowsException()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            order.MarkSubmitted();
+            order.ApplyExecution(40m);
+
+            // Act
+            Assert.Throws<InvalidOperationException>(() =>
+                order.Reject());
+
+            // Assert
+            Assert.Equal(OrderStatus.PartiallyFilled, order.Status);
+            Assert.Equal(40m, order.FilledQuantity);
+            Assert.Equal(60m, order.RemainingQuantity);
+        }
+
+        [Theory]
+        [InlineData(OrderStatus.Filled)]
+        [InlineData(OrderStatus.Cancelled)]
+        [InlineData(OrderStatus.Rejected)]
+        public void TerminalOrder_StateCannotBeChanged( OrderStatus terminalStatus)
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            switch (terminalStatus)
+            {
+                case OrderStatus.Filled:
+                    order.MarkSubmitted();
+                    order.ApplyExecution(100m);
+                    break;
+
+                case OrderStatus.Cancelled:
+                    order.Cancel();
+                    break;
+
+                case OrderStatus.Rejected:
+                    order.Reject();
+                    break;
+
+                default:
+                    throw new ArgumentOutOfRangeException(
+                        nameof(terminalStatus));
+            }
+
+            var filledQuantity = order.FilledQuantity;
+            var remainingQuantity = order.RemainingQuantity;
+
+            // Act & Assert
+            Assert.Throws<InvalidOperationException>(() =>
+                order.MarkSubmitted());
+
+            Assert.Throws<InvalidOperationException>(() =>
+                order.ApplyExecution(10m));
+
+            Assert.Throws<InvalidOperationException>(() =>
+                order.Cancel());
+
+            Assert.Throws<InvalidOperationException>(() =>
+                order.Reject());
+
+            Assert.Equal(terminalStatus, order.Status);
+            Assert.Equal(filledQuantity, order.FilledQuantity);
+            Assert.Equal(remainingQuantity, order.RemainingQuantity);
+        }
     }
 }

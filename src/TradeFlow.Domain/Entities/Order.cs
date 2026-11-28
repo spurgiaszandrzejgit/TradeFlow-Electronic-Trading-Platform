@@ -29,7 +29,8 @@ namespace TradeFlow.Domain.Entities
         public decimal FilledQuantity { get; private set; }
 
         // Unfilled quantity calculated as the difference between
-        /// the original quantity and the executed quantity.
+        // the original quantity and the executed quantity.
+        // Does not necessarily represent an active quantity.
         public decimal RemainingQuantity => Quantity - FilledQuantity;
 
         public DateTimeOffset CreatedAt { get; private set; }
@@ -125,6 +126,33 @@ namespace TradeFlow.Domain.Entities
             Status = FilledQuantity == Quantity
                 ? OrderStatus.Filled
                 : OrderStatus.PartiallyFilled;
+        }
+
+        // Cancels the order while preserving any previously executed quantity.
+        public void Cancel()
+        {
+            if (Status != OrderStatus.Pending &&
+                Status != OrderStatus.Submitted &&
+                Status != OrderStatus.PartiallyFilled)
+            {
+                throw new InvalidOperationException(
+                    $"Cannot cancel order in status {Status}.");
+            }
+
+            Status = OrderStatus.Cancelled;
+        }
+
+        // Rejects an order that has not received any executions.
+        public void Reject()
+        {
+            if (Status != OrderStatus.Pending &&
+                Status != OrderStatus.Submitted)
+            {
+                throw new InvalidOperationException(
+                    $"Cannot reject order in status {Status}.");
+            }
+
+            Status = OrderStatus.Rejected;
         }
     }
 }
