@@ -1187,9 +1187,9 @@ Documentation will evolve together with the implementation.
 - [x] Order cancellation and rejection.
 - [x] Order aggregate.
 - [x] Execution idempotency.
-- [ ] Domain hardening.
-- [ ] Final domain test verification.
-- [ ] Domain documentation.
+- [x] Domain hardening.
+- [x] Final domain test verification.
+- [x] Domain documentation.
 
 ### Phase 2 — Application Layer
 
