@@ -5,6 +5,7 @@ namespace TradeFlow.Domain.Entities
 {
     public sealed class Order
     {
+        private readonly List<Execution> _executions = new();
         public Guid Id { get; private set; }
 
         // Trading symbol of the financial instrument (e.g., AAPL, MSFT).
@@ -34,6 +35,20 @@ namespace TradeFlow.Domain.Entities
         public decimal RemainingQuantity => Quantity - FilledQuantity;
 
         public DateTimeOffset CreatedAt { get; private set; }
+
+        // Read-only collection of individual order executions.
+        public IReadOnlyCollection<Execution> Executions =>
+            _executions.AsReadOnly();
+
+        // Total monetary value of all executions, excluding fees.
+        public decimal TotalExecutedValue =>
+            _executions.Sum(execution => execution.NotionalValue);
+
+        // Weighted average execution price per unit.
+        public decimal? AverageExecutionPrice =>
+            FilledQuantity == 0
+                ? null
+                : TotalExecutedValue / FilledQuantity;
 
         private Order(string symbol, OrderSide side, OrderType type, decimal quantity, decimal? limitPrice)
         {
@@ -98,8 +113,35 @@ namespace TradeFlow.Domain.Entities
             Status = OrderStatus.Submitted;
         }
 
-        public void ApplyExecution(decimal executedQuantity)
+        // Applies an execution while preserving order consistency.
+        public void ApplyExecution(Execution execution)
         {
+            ArgumentNullException.ThrowIfNull(execution);
+
+            if (execution.OrderId != Id)
+            {
+                throw new ArgumentException(
+                    "Execution belongs to a different order.",
+                    nameof(execution));
+            }
+
+            var existingExecution = _executions.FirstOrDefault(
+                item => item.ExternalExecutionId ==
+                        execution.ExternalExecutionId);
+
+            if (existingExecution is not null)
+            {
+                if (existingExecution.Quantity != execution.Quantity ||
+                    existingExecution.Price != execution.Price ||
+                    existingExecution.ExecutedAt != execution.ExecutedAt)
+                {
+                    throw new InvalidOperationException(
+                        "Conflicting execution data for an existing identifier.");
+                }
+
+                return;
+            }
+
             if (Status != OrderStatus.Submitted &&
                 Status != OrderStatus.PartiallyFilled)
             {
@@ -107,21 +149,16 @@ namespace TradeFlow.Domain.Entities
                     $"Cannot execute order in status {Status}.");
             }
 
-            if (executedQuantity <= 0)
+            if (execution.Quantity > RemainingQuantity)
             {
                 throw new ArgumentOutOfRangeException(
-                    nameof(executedQuantity),
-                    "Execution quantity must be positive.");
-            }
-
-            if (executedQuantity > RemainingQuantity)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(executedQuantity),
+                    nameof(execution),
                     "Execution quantity exceeds remaining quantity.");
             }
 
-            FilledQuantity += executedQuantity;
+            _executions.Add(execution);
+
+            FilledQuantity += execution.Quantity;
 
             Status = FilledQuantity == Quantity
                 ? OrderStatus.Filled
