@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
 using TradeFlow.Domain.Enums;
 
 namespace TradeFlow.Domain.Entities
@@ -9,19 +7,30 @@ namespace TradeFlow.Domain.Entities
     {
         public Guid Id { get; private set; }
 
+        // Trading symbol of the financial instrument (e.g., AAPL, MSFT).
         public string Symbol { get; private set; } = string.Empty;
 
+        // Direction of the order: Buy or Sell.
         public OrderSide Side { get; private set; }
 
+        // Type of the order: Market or Limit.
         public OrderType Type { get; private set; }
 
+        // Total quantity originally requested by the trader.
         public decimal Quantity { get; private set; }
 
+        // Maximum buy price or minimum sell price for a limit order.
         public decimal? LimitPrice { get; private set; }
 
+        // Current status of the order within its lifecycle.
         public OrderStatus Status { get; private set; }
 
+        // Cumulative quantity executed across all fills.
         public decimal FilledQuantity { get; private set; }
+
+        // Unfilled quantity calculated as the difference between
+        /// the original quantity and the executed quantity.
+        public decimal RemainingQuantity => Quantity - FilledQuantity;
 
         public DateTimeOffset CreatedAt { get; private set; }
 
@@ -86,6 +95,36 @@ namespace TradeFlow.Domain.Entities
             }
 
             Status = OrderStatus.Submitted;
+        }
+
+        public void ApplyExecution(decimal executedQuantity)
+        {
+            if (Status != OrderStatus.Submitted &&
+                Status != OrderStatus.PartiallyFilled)
+            {
+                throw new InvalidOperationException(
+                    $"Cannot execute order in status {Status}.");
+            }
+
+            if (executedQuantity <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(executedQuantity),
+                    "Execution quantity must be positive.");
+            }
+
+            if (executedQuantity > RemainingQuantity)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(executedQuantity),
+                    "Execution quantity exceeds remaining quantity.");
+            }
+
+            FilledQuantity += executedQuantity;
+
+            Status = FilledQuantity == Quantity
+                ? OrderStatus.Filled
+                : OrderStatus.PartiallyFilled;
         }
     }
 }
