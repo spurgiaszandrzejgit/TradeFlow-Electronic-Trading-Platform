@@ -1,11 +1,10 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace TradeFlow.Domain.Entities
 {
     public sealed class Execution
     {
+        // Unique internal identifier of the execution.
         public Guid Id { get; private set; }
 
         // Identifier of the associated order.

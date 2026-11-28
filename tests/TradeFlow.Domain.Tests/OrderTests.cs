@@ -804,5 +804,369 @@ namespace TradeFlow.Domain.Tests
             Assert.Equal(150m, order.AverageExecutionPrice);
             Assert.Equal(OrderStatus.Cancelled, order.Status);
         }
+
+        [Theory]
+        [InlineData(OrderSide.Buy, 145)]
+        [InlineData(OrderSide.Buy, 150)]
+        [InlineData(OrderSide.Sell, 150)]
+        [InlineData(OrderSide.Sell, 155)]
+        public void ApplyExecution_ValidLimitPrice_AcceptsExecution(
+            OrderSide side,
+            decimal executionPrice)
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                side,
+                OrderType.Limit,
+                100m,
+                150m);
+
+            order.MarkSubmitted();
+
+            var execution = CreateExecution(
+                order, 40m, executionPrice);
+
+            // Act
+            order.ApplyExecution(execution);
+
+            // Assert
+            Assert.Single(order.Executions);
+            Assert.Equal(40m, order.FilledQuantity);
+            Assert.Equal(executionPrice, order.AverageExecutionPrice);
+            Assert.Equal(OrderStatus.PartiallyFilled, order.Status);
+        }
+
+        [Theory]
+        [InlineData(OrderSide.Buy, 155)]
+        [InlineData(OrderSide.Sell, 145)]
+        public void ApplyExecution_InvalidLimitPrice_ThrowsException(
+            OrderSide side,
+            decimal executionPrice)
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                side,
+                OrderType.Limit,
+                100m,
+                150m);
+
+            order.MarkSubmitted();
+
+            var execution = CreateExecution(
+                order, 40m, executionPrice);
+
+            // Act
+            Assert.Throws<InvalidOperationException>(() =>
+                order.ApplyExecution(execution));
+
+            // Assert
+            Assert.Empty(order.Executions);
+            Assert.Equal(0m, order.FilledQuantity);
+            Assert.Equal(100m, order.RemainingQuantity);
+            Assert.Equal(0m, order.TotalExecutedValue);
+            Assert.Null(order.AverageExecutionPrice);
+            Assert.Equal(OrderStatus.Submitted, order.Status);
+        }
+
+        [Theory]
+        [InlineData(OrderSide.Buy, 100)]
+        [InlineData(OrderSide.Buy, 200)]
+        [InlineData(OrderSide.Sell, 100)]
+        [InlineData(OrderSide.Sell, 200)]
+        public void ApplyExecution_MarketOrder_AcceptsValidPrice(
+            OrderSide side,
+            decimal executionPrice)
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                side,
+                OrderType.Market,
+                100m);
+
+            order.MarkSubmitted();
+
+            // Act
+            order.ApplyExecution(
+                CreateExecution(order, 100m, executionPrice));
+
+            // Assert
+            Assert.Equal(OrderStatus.Filled, order.Status);
+            Assert.Equal(executionPrice, order.AverageExecutionPrice);
+            Assert.Equal(100m, order.FilledQuantity);
+        }
+
+        [Fact]
+        public void ActiveQuantity_OrderLifecycle_ReturnsExpectedQuantity()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            Assert.Equal(100m, order.ActiveQuantity);
+            Assert.False(order.IsTerminal);
+
+            // Submit
+            order.MarkSubmitted();
+
+            Assert.Equal(100m, order.ActiveQuantity);
+            Assert.False(order.IsTerminal);
+
+            // Partial execution
+            order.ApplyExecution(CreateExecution(order, 40m));
+
+            Assert.Equal(60m, order.ActiveQuantity);
+            Assert.False(order.IsTerminal);
+
+            // Cancel
+            order.Cancel();
+
+            Assert.Equal(0m, order.ActiveQuantity);
+            Assert.Equal(60m, order.RemainingQuantity);
+            Assert.Equal(40m, order.FilledQuantity);
+            Assert.True(order.IsTerminal);
+        }
+
+        [Theory]
+        [InlineData(OrderStatus.Filled)]
+        [InlineData(OrderStatus.Cancelled)]
+        [InlineData(OrderStatus.Rejected)]
+        public void TerminalOrder_HasNoActiveQuantity(
+            OrderStatus terminalStatus)
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            // Act
+            switch (terminalStatus)
+            {
+                case OrderStatus.Filled:
+                    order.MarkSubmitted();
+                    order.ApplyExecution(
+                        CreateExecution(order, 100m));
+                    break;
+
+                case OrderStatus.Cancelled:
+                    order.Cancel();
+                    break;
+
+                case OrderStatus.Rejected:
+                    order.Reject();
+                    break;
+
+                default:
+                    throw new ArgumentOutOfRangeException(
+                        nameof(terminalStatus));
+            }
+
+            // Assert
+            Assert.True(order.IsTerminal);
+            Assert.Equal(0m, order.ActiveQuantity);
+            Assert.Equal(terminalStatus, order.Status);
+        }
+
+        [Fact]
+        public void Executions_ExternalModification_ThrowsException()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            order.MarkSubmitted();
+
+            order.ApplyExecution(
+                CreateExecution(order, 40m));
+
+            var anotherExecution = CreateExecution(order, 30m);
+
+            var collection =
+                Assert.IsAssignableFrom<ICollection<Execution>>(
+                    order.Executions);
+
+            // Act & Assert
+            Assert.True(collection.IsReadOnly);
+
+            Assert.Throws<NotSupportedException>(() =>
+                collection.Add(anotherExecution));
+
+            Assert.Throws<NotSupportedException>(() =>
+                collection.Clear());
+
+            Assert.Single(order.Executions);
+            Assert.Equal(40m, order.FilledQuantity);
+        }
+
+        [Fact]
+        public void ApplyExecution_DuplicateAfterCancellation_DoesNotChangeState()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            order.MarkSubmitted();
+
+            var executedAt = DateTimeOffset.UtcNow;
+
+            var execution = Execution.Create(
+                order.Id,
+                "EXEC-001",
+                40m,
+                150m,
+                executedAt);
+
+            order.ApplyExecution(execution);
+            order.Cancel();
+
+            var duplicate = Execution.Create(
+                order.Id,
+                "EXEC-001",
+                40m,
+                150m,
+                executedAt);
+
+            // Act
+            order.ApplyExecution(duplicate);
+
+            // Assert
+            Assert.Single(order.Executions);
+            Assert.Equal(40m, order.FilledQuantity);
+            Assert.Equal(6000m, order.TotalExecutedValue);
+            Assert.Equal(0m, order.ActiveQuantity);
+            Assert.Equal(OrderStatus.Cancelled, order.Status);
+        }
+
+        [Fact]
+        public void ApplyExecution_DuplicateWithDifferentPrice_ThrowsException()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            order.MarkSubmitted();
+
+            var executedAt = DateTimeOffset.UtcNow;
+
+            var execution = Execution.Create(
+                order.Id, "EXEC-001", 40m, 150m, executedAt);
+
+            var conflicting = Execution.Create(
+                order.Id, "EXEC-001", 40m, 155m, executedAt);
+
+            order.ApplyExecution(execution);
+
+            // Act
+            Assert.Throws<InvalidOperationException>(() =>
+                order.ApplyExecution(conflicting));
+
+            // Assert
+            Assert.Single(order.Executions);
+            Assert.Equal(40m, order.FilledQuantity);
+            Assert.Equal(6000m, order.TotalExecutedValue);
+            Assert.Equal(150m, order.AverageExecutionPrice);
+        }
+
+        [Fact]
+        public void ApplyExecution_DuplicateWithDifferentTimestamp_ThrowsException()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                100m);
+
+            order.MarkSubmitted();
+
+            var executedAt = DateTimeOffset.UtcNow;
+
+            var execution = Execution.Create(
+                order.Id, "EXEC-001", 40m, 150m, executedAt);
+
+            var conflicting = Execution.Create(
+                order.Id,
+                "EXEC-001",
+                40m,
+                150m,
+                executedAt.AddSeconds(1));
+
+            order.ApplyExecution(execution);
+
+            // Act
+            Assert.Throws<InvalidOperationException>(() =>
+                order.ApplyExecution(conflicting));
+
+            // Assert
+            Assert.Single(order.Executions);
+            Assert.Equal(40m, order.FilledQuantity);
+            Assert.Equal(6000m, order.TotalExecutedValue);
+        }
+
+        [Fact]
+        public void ApplyExecution_FractionalValues_CalculatesCorrectTotals()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                1m);
+
+            order.MarkSubmitted();
+
+            // Act
+            order.ApplyExecution(
+                CreateExecution(order, 0.25m, 100.10m));
+
+            order.ApplyExecution(
+                CreateExecution(order, 0.75m, 100.30m));
+
+            // Assert
+            Assert.Equal(1m, order.FilledQuantity);
+            Assert.Equal(0m, order.RemainingQuantity);
+            Assert.Equal(100.25m, order.TotalExecutedValue);
+            Assert.Equal(100.25m, order.AverageExecutionPrice);
+            Assert.Equal(OrderStatus.Filled, order.Status);
+        }
+
+        [Fact]
+        public void AverageExecutionPrice_DoesNotRoundPrematurely()
+        {
+            // Arrange
+            var order = Order.Create(
+                "AAPL",
+                OrderSide.Buy,
+                OrderType.Market,
+                3m);
+
+            order.MarkSubmitted();
+
+            // Act
+            order.ApplyExecution(CreateExecution(order, 1m, 100m));
+            order.ApplyExecution(CreateExecution(order, 1m, 100m));
+            order.ApplyExecution(CreateExecution(order, 1m, 100.01m));
+
+            // Assert
+            Assert.Equal(300.01m, order.TotalExecutedValue);
+            Assert.Equal(300.01m / 3m, order.AverageExecutionPrice);
+            Assert.NotEqual(100m, order.AverageExecutionPrice);
+        }
     }
 }

@@ -6,6 +6,8 @@ namespace TradeFlow.Domain.Entities
     public sealed class Order
     {
         private readonly List<Execution> _executions = new();
+
+        // Unique internal identifier of the order.
         public Guid Id { get; private set; }
 
         // Trading symbol of the financial instrument (e.g., AAPL, MSFT).
@@ -34,6 +36,7 @@ namespace TradeFlow.Domain.Entities
         // Does not necessarily represent an active quantity.
         public decimal RemainingQuantity => Quantity - FilledQuantity;
 
+        // Date and time when the order was created, in UTC.
         public DateTimeOffset CreatedAt { get; private set; }
 
         // Read-only collection of individual order executions.
@@ -49,6 +52,16 @@ namespace TradeFlow.Domain.Entities
             FilledQuantity == 0
                 ? null
                 : TotalExecutedValue / FilledQuantity;
+
+        // Indicates whether the order has reached a terminal state.
+        public bool IsTerminal =>
+            Status is OrderStatus.Filled
+                or OrderStatus.Cancelled
+                or OrderStatus.Rejected;
+
+        // Unfilled quantity that remains active in the local order lifecycle.
+        public decimal ActiveQuantity =>
+            IsTerminal ? 0m : RemainingQuantity;
 
         private Order(string symbol, OrderSide side, OrderType type, decimal quantity, decimal? limitPrice)
         {
@@ -156,6 +169,8 @@ namespace TradeFlow.Domain.Entities
                     "Execution quantity exceeds remaining quantity.");
             }
 
+            ValidateExecutionPrice(execution.Price);
+
             _executions.Add(execution);
 
             FilledQuantity += execution.Quantity;
@@ -190,6 +205,27 @@ namespace TradeFlow.Domain.Entities
             }
 
             Status = OrderStatus.Rejected;
+        }
+
+        // Ensures that the execution price respects the order's limit price.
+        private void ValidateExecutionPrice(decimal executionPrice)
+        {
+            if (Type != OrderType.Limit)
+            {
+                return;
+            }
+
+            if (Side == OrderSide.Buy && executionPrice > LimitPrice!.Value)
+            {
+                throw new InvalidOperationException(
+                    "Buy execution price exceeds the order limit price.");
+            }
+
+            if (Side == OrderSide.Sell && executionPrice < LimitPrice!.Value)
+            {
+                throw new InvalidOperationException(
+                    "Sell execution price is below the order limit price.");
+            }
         }
     }
 }
