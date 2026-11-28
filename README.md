@@ -997,26 +997,21 @@ The target structure is provisional and will evolve according to actual implemen
 
 ---
 
-## Testing Strategy
+## Testing
 
-TradeFlow follows a multi-level automated testing strategy.
+TradeFlow follows a layered testing strategy.
 
-### Testing Pyramid
+| Test Project | Test Scenarios | Scope |
+|---|---:|---|
+| TradeFlow.Domain.Tests | 78 | Domain invariants and business rules |
+| TradeFlow.Application.Tests | 12 | Application use cases and orchestration |
+| Total | 90 | Unit test scenarios |
 
-```mermaid
-flowchart TD
-    E2E["End-to-End Tests<br/>Trading workflows"]
+Application tests currently use manually implemented
+test doubles to isolate persistence dependencies.
 
-    INT["Integration Tests<br/>Database, messaging, FIX"]
-
-    UNIT["Unit Tests<br/>Domain and application logic"]
-
-    E2E --> INT
-    INT --> UNIT
-
-    style E2E fill:#fef3c7,stroke:#d97706,color:#92400e
-    style INT fill:#dbeafe,stroke:#2563eb,color:#1e40af
-    style UNIT fill:#dcfce7,stroke:#16a34a,color:#166534
+Integration tests with SQL Server, EF Core, RabbitMQ,
+and FIX connectivity will be introduced in later phases.
 ```
 
 ### Domain Unit Tests
@@ -1160,7 +1155,7 @@ Detailed technical documentation is maintained separately from the main README.
 |---|---|---|
 | [Domain Layer](docs/domain/order-aggregate.md) | Domain model, aggregates, business invariants, lifecycle, execution processing, and unit tests | Step 14 |
 | System Architecture | Detailed component architecture | Planned |
-| Application Layer | Use cases, commands, queries, and contracts | Planned |
+[Application Layer](docs/application/application-layer.md)
 | Database Design | Entity relationships and persistence strategy | Planned |
 | FIX Protocol | FIX messages and session management | Planned |
 | Messaging Architecture | RabbitMQ, MassTransit, and reliability patterns | Planned |
@@ -1193,15 +1188,25 @@ Documentation will evolve together with the implementation.
 
 ### Phase 2 — Application Layer
 
-- [ ] Application project.
-- [ ] Repository contracts.
-- [ ] Application use cases.
-- [ ] Commands and queries.
-- [ ] Application DTOs.
+- [x] Application project setup.
+- [x] Repository contracts.
+- [x] Initial Unit of Work contract.
+- [x] Create Order command.
+- [x] Create Order handler.
+- [x] Application test project.
+- [x] Manual test doubles.
+- [x] Create Order unit tests.
+- [ ] Additional commands and queries.
+- [ ] Application DTOs and mapping.
 - [ ] Dependency injection.
-- [ ] Application unit tests.
-- [ ] Transaction contracts.
-- [ ] Outbox contracts.
+- [ ] Complete application unit tests.
+- [ ] Transaction and Outbox contracts.
+- [ ] MediatR integration.
+- [ ] CQRS refactoring.
+- [ ] Pipeline behaviors.
+- [ ] Regression and pipeline tests.
+- [ ] Application layer final review.
+- [ ] Application layer documentation.
 
 ### Phase 3 — Persistence
 
