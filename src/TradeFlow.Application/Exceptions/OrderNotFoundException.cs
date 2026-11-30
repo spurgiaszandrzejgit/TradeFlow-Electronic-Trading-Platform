@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace TradeFlow.Application.Exceptions
+﻿namespace TradeFlow.Application.Exceptions
 {
     // Represents an attempt to access an order that does not exist.
     public sealed class OrderNotFoundException : Exception

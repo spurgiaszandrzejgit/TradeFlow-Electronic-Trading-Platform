@@ -14,7 +14,9 @@ namespace TradeFlow.Application.Orders.Commands.CancelOrder
         private readonly IOrderRepository _orderRepository;
         private readonly IUnitOfWork _unitOfWork;
 
-        public CancelOrderHandler( IOrderRepository orderRepository,IUnitOfWork unitOfWork)
+        public CancelOrderHandler( 
+            IOrderRepository orderRepository,
+            IUnitOfWork unitOfWork)
         {
             ArgumentNullException.ThrowIfNull(orderRepository);
             ArgumentNullException.ThrowIfNull(unitOfWork);

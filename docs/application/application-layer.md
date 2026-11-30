@@ -30,8 +30,8 @@ flowchart TD
 | Use Case | Type | Status |
 |---|---|---|
 | CreateOrder | Command | Implemented |
-| CancelOrder | Command | Planned |
-| SubmitOrder | Command | Planned |
+| CancelOrder | Command | Implemented — local cancellation only |
+| SubmitOrder | Command | Implemented — dispatch confirmation only |
 | ProcessExecution | Command | Planned |
 | GetOrder | Query | Planned |
 | GetOrders | Query | Planned |

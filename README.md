@@ -1004,8 +1004,8 @@ TradeFlow follows a layered testing strategy.
 | Test Project | Test Scenarios | Scope |
 |---|---:|---|
 | TradeFlow.Domain.Tests | 78 | Domain invariants and business rules |
-| TradeFlow.Application.Tests | 12 | Application use cases and orchestration |
-| Total | 90 | Unit test scenarios |
+| TradeFlow.Application.Tests | 28 | Application use cases and orchestration |
+| Total | 106 | Unit test scenarios |
 
 Application tests currently use manually implemented
 test doubles to isolate persistence dependencies.
