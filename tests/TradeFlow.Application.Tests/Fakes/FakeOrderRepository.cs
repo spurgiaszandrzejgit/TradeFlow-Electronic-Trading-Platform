@@ -22,6 +22,25 @@ namespace TradeFlow.Application.Tests.Fakes
 
         public Exception? AddException { get; set; }
 
+        public int GetByIdCallCount { get; private set; }
+
+        public Guid? LastRequestedOrderId { get; private set; }
+
+        public CancellationToken LastGetByIdCancellationToken
+        {
+            get;
+            private set;
+        }
+
+        public Exception? GetByIdException { get; set; }
+
+        public void Seed(Order order)
+        {
+            ArgumentNullException.ThrowIfNull(order);
+
+            _orders.Add(order);
+        }
+
         public Task AddAsync(Order order, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -43,6 +62,18 @@ namespace TradeFlow.Application.Tests.Fakes
         public Task<Order?> GetByIdAsync(Guid orderId, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
+            GetByIdCallCount++;
+
+            LastRequestedOrderId = orderId;
+
+            LastGetByIdCancellationToken = cancellationToken;
+
+            if (GetByIdException is not null)
+            {
+                return Task.FromException<Order?>(
+                    GetByIdException);
+            }
 
             var order = _orders.FirstOrDefault(
                 item => item.Id == orderId);
