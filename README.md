@@ -15,7 +15,7 @@ TradeFlow simulates the core workflows of modern electronic trading systems, inc
 
 The project focuses on practical software engineering challenges found in financial technology, investment banking, brokerage platforms, and distributed trading systems.
 
-> **Project Status:** Active development. The core domain model is implemented, with domain hardening and documentation being finalized. Application, infrastructure, messaging, and frontend components are planned for subsequent development phases.
+> **Project Status:** Active development. The Domain Layer and initial Application Layer (manual CQRS) are implemented. All 184 unit tests passed on 2026-11-30. MediatR integration is the next milestone; infrastructure, messaging, and frontend components remain planned.
 
 ---
 
@@ -26,6 +26,7 @@ The project focuses on practical software engineering challenges found in financ
 - [Technology Stack](#technology-stack)
 - [System Architecture](#system-architecture)
 - [Software Architecture](#software-architecture)
+- [Application Layer](#application-layer)
 - [Domain Model](#domain-model)
 - [Order Lifecycle](#order-lifecycle)
 - [Order Processing Flow](#order-processing-flow)
@@ -38,12 +39,13 @@ The project focuses on practical software engineering challenges found in financ
 - [Security](#security)
 - [Observability](#observability)
 - [Project Structure](#project-structure)
-- [Testing Strategy](#testing-strategy)
+- [Testing](#testing)
 - [Getting Started](#getting-started)
 - [Technical Documentation](#technical-documentation)
 - [Development Roadmap](#development-roadmap)
 - [Engineering Principles](#engineering-principles)
 - [Project Scope](#project-scope)
+- [Author](#author)
 
 ---
 
@@ -190,11 +192,12 @@ flowchart TD
     FIX <-->|FIX 4.4| EX
 
     style DOM fill:#dcfce7,stroke:#16a34a,color:#166534
+    style APP fill:#dcfce7,stroke:#16a34a,color:#166534
 ```
 
 The architecture separates trading business logic from communication protocols, persistence, messaging, and presentation concerns.
 
-The Domain Layer is implemented. Other components represent the planned MVP architecture.
+The Domain Layer and initial Application Layer are implemented. The remaining runtime components represent the planned MVP architecture.
 
 ---
 
@@ -236,16 +239,110 @@ Responsible for:
 - Execution validation.
 - Domain-level idempotency.
 
-### Application Layer
 
-Planned responsibilities:
+## Application Layer
 
-- Application use cases.
-- Commands and queries.
-- Application contracts.
+**Status: Initial implementation completed — Step 18**
+
+The Application Layer coordinates business use cases
+and defines contracts for external dependencies.
+
+It follows a manual CQRS approach and remains independent
+of concrete persistence and messaging technologies.
+
+### Application Architecture
+
+```mermaid
+flowchart TD
+    C[Caller]
+
+    C --> CH[Command Handlers]
+    C --> QH[Query Handlers]
+
+    CH --> D[Domain Layer]
+    CH --> WR[IOrderRepository]
+    CH --> UOW[IUnitOfWork]
+
+    QH --> WR
+    QH --> RR[IOrderReadRepository]
+    QH --> DTO[Application DTOs]
+
+    WR -. Future implementation .-> INF[Infrastructure Layer]
+    RR -. Future implementation .-> INF
+    UOW -. Future implementation .-> INF
+
+    INF -.-> DB[(SQL Server)]
+```
+
+### Implemented Use Cases
+
+| Use Case | Type | Status |
+|---|---|---|
+| CreateOrder | Command | Implemented |
+| CancelOrder | Command | Implemented — local cancellation |
+| SubmitOrder | Command | Implemented — dispatch confirmation |
+| ProcessExecution | Command | Implemented |
+| GetOrder | Query | Implemented |
+| GetOrders | Query | Implemented |
+
+### Implemented Capabilities
+
+- Manual CQRS.
+- Command and query handlers.
+- Constructor-based dependency injection.
 - Repository abstractions.
-- Transaction coordination.
-- Business workflow orchestration.
+- Unit of Work abstraction.
+- Separate read and write repository contracts.
+- Application DTOs and mapping.
+- Paginated order searches.
+- Combined order filtering.
+- Deterministic sorting.
+- Application input validation.
+- Cancellation token propagation.
+- Exception propagation.
+- Infrastructure-independent unit tests.
+
+### Order Search
+
+The GetOrders use case supports:
+
+| Parameter | Responsibility |
+|---|---|
+| Symbol | Filter by trading instrument |
+| Status | Filter by order status |
+| Side | Filter by order direction |
+| Type | Filter by order type |
+| PageNumber | Select result page |
+| PageSize | Control page size |
+| SortDirection | Control chronological ordering |
+
+The default query returns the first page
+with a page size of 20 and descending sorting.
+
+### Persistence Abstractions
+
+| Contract | Responsibility |
+|---|---|
+| IOrderRepository | Domain aggregate access |
+| IOrderReadRepository | Filtered and paginated order searches |
+| IUnitOfWork | Persistence coordination |
+
+Concrete implementations using EF Core
+and SQL Server remain planned.
+
+### Next Development Step
+
+The existing manual CQRS implementation will
+be refactored using MediatR.
+
+The refactoring will introduce request dispatching
+and reusable pipeline behaviors while preserving
+existing application behavior.
+
+See [Application Layer Documentation](docs/application/application-layer.md)
+for detailed architecture, use case flows,
+implementation decisions, and testing strategy.
+
 
 ### Infrastructure Layer
 
@@ -931,32 +1028,41 @@ The observability backend will be selected during implementation.
 ```text
 TradeFlow/
 ├── src/
-│   └── TradeFlow.Domain/
-│       ├── Entities/
-│       │   ├── Order.cs
-│       │   └── Execution.cs
-│       ├── Enums/
-│       │   ├── OrderSide.cs
-│       │   ├── OrderType.cs
-│       │   └── OrderStatus.cs
-│       ├── ValueObjects/
-│       └── TradeFlow.Domain.csproj
-│
+│   ├── TradeFlow.Domain/
+│   │   ├── Entities/
+│   │   ├── Enums/
+│   │   └── TradeFlow.Domain.csproj
+│   └── TradeFlow.Application/
+│       ├── Abstractions/
+│       ├── Common/
+│       ├── Exceptions/
+│       ├── Orders/
+│       │   ├── Commands/
+│       │   │   ├── CreateOrder/
+│       │   │   ├── CancelOrder/
+│       │   │   ├── SubmitOrder/
+│       │   │   └── ProcessExecution/
+│       │   ├── Queries/
+│       │   │   ├── GetOrder/
+│       │   │   └── GetOrders/
+│       │   ├── DTOs/
+│       │   └── Mapping/
+│       └── TradeFlow.Application.csproj
 ├── tests/
-│   └── TradeFlow.Domain.Tests/
-│       ├── OrderTests.cs
-│       ├── ExecutionTests.cs
-│       └── TradeFlow.Domain.Tests.csproj
-│
+│   ├── TradeFlow.Domain.Tests/
+│   └── TradeFlow.Application.Tests/
+│       ├── Fakes/
+│       └── Orders/
 ├── docs/
-│   └── domain/
-│       └── order-aggregate.md
-│
+│   ├── domain/
+│   └── application/
+├── global.json
 ├── TradeFlow.slnx
 └── README.md
 ```
 
-The documentation directory is introduced during Step 14.
+The tree shows the main projects and directories, not every file.
+Infrastructure and runtime projects remain planned.
 
 ### Target Solution Structure
 
@@ -999,19 +1105,23 @@ The target structure is provisional and will evolve according to actual implemen
 
 ## Testing
 
-TradeFlow follows a layered testing strategy.
+TradeFlow follows a layered testing strategy using xUnit.
 
-| Test Project | Test Scenarios | Scope |
-|---|---:|---|
-| TradeFlow.Domain.Tests | 78 | Domain invariants and business rules |
-| TradeFlow.Application.Tests | 28 | Application use cases and orchestration |
-| Total | 106 | Unit test scenarios |
+Last verified: 2026-11-30.
 
-Application tests currently use manually implemented
-test doubles to isolate persistence dependencies.
+| Test Project | Passed | Failed |
+|---|---:|---:|
+| TradeFlow.Domain.Tests | 78 | 0 |
+| TradeFlow.Application.Tests | 106 | 0 |
+| **Total** | **184** | **0** |
 
-Integration tests with SQL Server, EF Core, RabbitMQ,
-and FIX connectivity will be introduced in later phases.
+All 184 unit tests passed. This is a test success rate, not a code coverage measurement.
+
+```mermaid
+pie showData
+    title Unit Test Distribution
+    "Domain Layer" : 78
+    "Application Layer" : 106
 ```
 
 ### Domain Unit Tests
@@ -1039,23 +1149,40 @@ Step 14 extends the suite with:
 - Additional idempotency scenarios.
 - Financial precision tests.
 
+### Application Unit Tests
+
+| Test Class | Passed |
+|---|---:|
+| CreateOrderHandlerTests | 12 |
+| CancelOrderHandlerTests | 16 |
+| SubmitOrderHandlerTests | 16 |
+| ProcessExecutionHandlerTests | 27 |
+| GetOrderHandlerTests | 16 |
+| GetOrdersHandlerTests | 19 |
+| **Total** | **106** |
+
+Application tests use FakeOrderRepository, FakeOrderReadRepository,
+and FakeUnitOfWork to isolate persistence dependencies.
+They cover use case coordination, validation, dependency failures,
+cancellation, DTO mapping, and order search behavior.
+
 ### Test Suite Growth
 
 ```mermaid
 xychart-beta
-    title "Domain Unit Test Scenarios"
-    x-axis ["Step 8", "Step 9", "Step 10", "Step 11", "Step 12", "Step 13", "Step 14"]
-    y-axis "Test Scenarios" 0 --> 80
-    bar [15, 19, 28, 39, 52, 58, 78]
+    title "TradeFlow Unit Test Growth"
+    x-axis ["Step 8", "Step 9", "Step 10", "Step 11", "Step 12", "Step 13", "Step 14", "Step 18"]
+    y-axis "Unit Tests" 0 --> 200
+    bar [15, 19, 28, 39, 52, 58, 78, 184]
 ```
 
-| Test Suite | Step 13 | Step 14 Target |
-|---|---:|---:|
-| OrderTests | 45 | 65 |
-| ExecutionTests | 13 | 13 |
-| **Total** | **58** | **78** |
+Historical counts are development milestones; the latest verified total is 184.
 
-The Step 14 count is a development target until confirmed by executing the test suite.
+### Testing Limitations
+
+Fake repository tests do not establish EF Core query correctness,
+SQL Server transaction guarantees, or distributed reliability.
+These require dedicated integration tests.
 
 ### Planned Integration Tests
 
@@ -1125,7 +1252,7 @@ dotnet test TradeFlow.slnx --collect:"XPlat Code Coverage"
 
 ### Current Runtime Status
 
-The current implementation contains the core domain model and automated domain tests.
+The current implementation contains the core domain model, six application use cases, manual CQRS, repository contracts, DTOs, paginated order search, and 184 passing unit tests.
 
 A runnable REST API, trading terminal, exchange simulator, and Docker Compose environment will be introduced in subsequent development phases.
 
@@ -1154,8 +1281,8 @@ Detailed technical documentation is maintained separately from the main README.
 | Document | Description | Status |
 |---|---|---|
 | [Domain Layer](docs/domain/order-aggregate.md) | Domain model, aggregates, business invariants, lifecycle, execution processing, and unit tests | Step 14 |
+| [Application Layer](docs/application/application-layer.md) | CQRS, use cases, persistence contracts, DTOs, and unit tests | Step 18 documentation |
 | System Architecture | Detailed component architecture | Planned |
-[Application Layer](docs/application/application-layer.md)
 | Database Design | Entity relationships and persistence strategy | Planned |
 | FIX Protocol | FIX messages and session management | Planned |
 | Messaging Architecture | RabbitMQ, MassTransit, and reliability patterns | Planned |
@@ -1188,25 +1315,34 @@ Documentation will evolve together with the implementation.
 
 ### Phase 2 — Application Layer
 
+#### Initial implementation — Steps 15–18
+
 - [x] Application project setup.
-- [x] Repository contracts.
-- [x] Initial Unit of Work contract.
-- [x] Create Order command.
-- [x] Create Order handler.
-- [x] Application test project.
-- [x] Manual test doubles.
-- [x] Create Order unit tests.
-- [ ] Additional commands and queries.
-- [ ] Application DTOs and mapping.
-- [ ] Dependency injection.
-- [ ] Complete application unit tests.
-- [ ] Transaction and Outbox contracts.
-- [ ] MediatR integration.
-- [ ] CQRS refactoring.
-- [ ] Pipeline behaviors.
+- [x] Repository and Unit of Work contracts.
+- [x] Application test project and manual test doubles.
+- [x] Manual CQRS.
+- [x] CreateOrder, CancelOrder, SubmitOrder, and ProcessExecution commands.
+- [x] GetOrder and GetOrders queries.
+- [x] Application DTOs and mapping.
+- [x] Separate read and write repository contracts.
+- [x] Filtering, sorting, and pagination.
+- [x] Application input validation and cancellation support.
+- [x] Initial application unit tests and solution test verification.
+- [x] Initial Application Layer documentation.
+
+#### MediatR integration — Step 19
+
+- [ ] MediatR integration and dependency injection registration.
+- [ ] Command and query migration.
+- [ ] Pipeline behaviors for validation and logging.
 - [ ] Regression and pipeline tests.
+- [ ] Architecture documentation update.
+
+#### Application Layer finalization
+
+- [ ] Transaction and Outbox contracts.
 - [ ] Application layer final review.
-- [ ] Application layer documentation.
+- [ ] Final application test verification and documentation.
 
 ### Phase 3 — Persistence
 
@@ -1325,12 +1461,13 @@ flowchart TD
     P8 --> P9
     P9 --> P10
 
-    style P1 fill:#fef3c7,stroke:#d97706,color:#92400e
+    style P1 fill:#dcfce7,stroke:#16a34a,color:#166534
+    style P2 fill:#fef3c7,stroke:#d97706,color:#92400e
 ```
 
 Current focus: Phase 2 — Application Layer.
-The Create Order use case and initial application
-unit tests are implemented.
+All six initial application use cases are implemented and 184 unit tests passed.
+Next milestone: Step 19 — MediatR integration and pipeline behaviors.
 
 ---
 
