@@ -1,4 +1,6 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
+using TradeFlow.Application.Common.Behaviors;
 
 namespace TradeFlow.Application
 {
@@ -13,10 +15,16 @@ namespace TradeFlow.Application
         {
             ArgumentNullException.ThrowIfNull(services);
 
+            var assembly = typeof(DependencyInjection).Assembly;
+
+            services.AddValidatorsFromAssembly(assembly);
+
             services.AddMediatR(configuration =>
             {
-                configuration.RegisterServicesFromAssembly(
-                    typeof(DependencyInjection).Assembly);
+                configuration.RegisterServicesFromAssembly(assembly);
+
+                configuration.AddOpenBehavior(
+                    typeof(ValidationBehavior<,>));
             });
 
             return services;
