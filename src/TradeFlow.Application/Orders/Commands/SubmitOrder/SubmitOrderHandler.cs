@@ -1,4 +1,4 @@
-﻿
+﻿using MediatR;
 using TradeFlow.Application.Abstractions.Persistence;
 using TradeFlow.Application.Exceptions;
 
@@ -14,6 +14,7 @@ namespace TradeFlow.Application.Orders.Commands.SubmitOrder
     /// from a trusted internal component.
     /// </remarks>
     public sealed class SubmitOrderHandler
+        : IRequestHandler<SubmitOrderCommand>
     {
         private readonly IOrderRepository _orderRepository;
         private readonly IUnitOfWork _unitOfWork;
@@ -29,7 +30,7 @@ namespace TradeFlow.Application.Orders.Commands.SubmitOrder
             _unitOfWork = unitOfWork;
         }
 
-        public async Task HandleAsync(
+        public async Task Handle(
             SubmitOrderCommand command,
             CancellationToken cancellationToken = default)
         {

@@ -23,11 +23,11 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_DefaultQuery_ReturnsFirstPage()
+        public async Task Handle_DefaultQuery_ReturnsFirstPage()
         {
             SeedOrders();
 
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery());
 
             Assert.Equal(5, result.TotalCount);
@@ -54,11 +54,11 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_SecondPage_ReturnsExpectedItems()
+        public async Task Handle_SecondPage_ReturnsExpectedItems()
         {
             SeedOrders();
 
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery(
                     PageNumber: 2,
                     PageSize: 2));
@@ -80,11 +80,11 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_LastPage_ReturnsRemainingItems()
+        public async Task Handle_LastPage_ReturnsRemainingItems()
         {
             SeedOrders();
 
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery(
                     PageNumber: 3,
                     PageSize: 2));
@@ -99,9 +99,9 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_EmptyRepository_ReturnsEmptyResult()
+        public async Task Handle_EmptyRepository_ReturnsEmptyResult()
         {
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery());
 
             Assert.Empty(result.Items);
@@ -115,11 +115,11 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_PageOutOfRange_ReturnsEmptyItems()
+        public async Task Handle_PageOutOfRange_ReturnsEmptyItems()
         {
             SeedOrders();
 
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery(
                     PageNumber: 10,
                     PageSize: 2));
@@ -133,11 +133,11 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_SymbolFilter_ReturnsMatchingOrders()
+        public async Task Handle_SymbolFilter_ReturnsMatchingOrders()
         {
             SeedOrders();
 
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery(Symbol: "AAPL"));
 
             Assert.NotEmpty(result.Items);
@@ -151,11 +151,11 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_StatusFilter_ReturnsMatchingOrders()
+        public async Task Handle_StatusFilter_ReturnsMatchingOrders()
         {
             SeedOrders();
 
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery(
                     Status: OrderStatus.Submitted));
 
@@ -172,12 +172,12 @@ namespace TradeFlow.Application.Tests.Orders
         [Theory]
         [InlineData(OrderSide.Buy)]
         [InlineData(OrderSide.Sell)]
-        public async Task HandleAsync_SideFilter_ReturnsMatchingOrders(
+        public async Task Handle_SideFilter_ReturnsMatchingOrders(
             OrderSide side)
         {
             SeedOrders();
 
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery(Side: side));
 
             Assert.NotEmpty(result.Items);
@@ -191,12 +191,12 @@ namespace TradeFlow.Application.Tests.Orders
         [Theory]
         [InlineData(OrderType.Market)]
         [InlineData(OrderType.Limit)]
-        public async Task HandleAsync_TypeFilter_ReturnsMatchingOrders(
+        public async Task Handle_TypeFilter_ReturnsMatchingOrders(
             OrderType type)
         {
             SeedOrders();
 
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery(Type: type));
 
             Assert.NotEmpty(result.Items);
@@ -208,11 +208,11 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_UnknownSymbol_ReturnsEmptyResult()
+        public async Task Handle_UnknownSymbol_ReturnsEmptyResult()
         {
             SeedOrders();
 
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery(Symbol: "UNKNOWN"));
 
             Assert.Empty(result.Items);
@@ -220,7 +220,7 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_CombinedFilters_PassesExpectedCriteria()
+        public async Task Handle_CombinedFilters_PassesExpectedCriteria()
         {
             SeedOrders();
 
@@ -230,7 +230,7 @@ namespace TradeFlow.Application.Tests.Orders
                 Side: OrderSide.Buy,
                 Type: OrderType.Limit);
 
-            var result = await _handler.HandleAsync(query);
+            var result = await _handler.Handle(query);
 
             var criteria = Assert.IsType<OrderSearchCriteria>(
                 _repository.LastCriteria);
@@ -252,11 +252,11 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_AscendingSort_ReturnsOldestOrdersFirst()
+        public async Task Handle_AscendingSort_ReturnsOldestOrdersFirst()
         {
             SeedOrders();
 
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery(
                     SortDirection: SortDirection.Ascending));
 
@@ -280,11 +280,11 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_DescendingSort_ReturnsNewestOrdersFirst()
+        public async Task Handle_DescendingSort_ReturnsNewestOrdersFirst()
         {
             SeedOrders();
 
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery(
                     SortDirection: SortDirection.Descending));
 
@@ -308,7 +308,7 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_CancellationToken_PassesTokenToRepository()
+        public async Task Handle_CancellationToken_PassesTokenToRepository()
         {
             using var cancellationTokenSource =
                 new CancellationTokenSource();
@@ -316,7 +316,7 @@ namespace TradeFlow.Application.Tests.Orders
             var cancellationToken =
                 cancellationTokenSource.Token;
 
-            await _handler.HandleAsync(
+            await _handler.Handle(
                 new GetOrdersQuery(),
                 cancellationToken);
 
@@ -328,7 +328,7 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_CancelledToken_ThrowsOperationCanceledException()
+        public async Task Handle_CancelledToken_ThrowsOperationCanceledException()
         {
             using var cancellationTokenSource =
                 new CancellationTokenSource();
@@ -336,13 +336,13 @@ namespace TradeFlow.Application.Tests.Orders
             cancellationTokenSource.Cancel();
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => _handler.HandleAsync(
+                () => _handler.Handle(
                     new GetOrdersQuery(),
                     cancellationTokenSource.Token));
         }
 
         [Fact]
-        public async Task HandleAsync_RepositoryThrows_PropagatesException()
+        public async Task Handle_RepositoryThrows_PropagatesException()
         {
             var expectedException = new InvalidOperationException(
                 "Repository operation failed.");
@@ -351,7 +351,7 @@ namespace TradeFlow.Application.Tests.Orders
 
             var actualException =
                 await Assert.ThrowsAsync<InvalidOperationException>(
-                    () => _handler.HandleAsync(
+                    () => _handler.Handle(
                         new GetOrdersQuery()));
 
             Assert.Same(expectedException, actualException);
@@ -433,7 +433,7 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_FilledOrder_PreservesExecutionData()
+        public async Task Handle_FilledOrder_PreservesExecutionData()
         {
             var expected = CreateOrder(
                 1,
@@ -444,7 +444,7 @@ namespace TradeFlow.Application.Tests.Orders
 
             _repository.Seed(expected);
 
-            var result = await _handler.HandleAsync(
+            var result = await _handler.Handle(
                 new GetOrdersQuery());
 
             var actual = Assert.Single(result.Items);

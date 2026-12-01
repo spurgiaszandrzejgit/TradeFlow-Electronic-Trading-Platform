@@ -1,4 +1,4 @@
-﻿
+﻿using MediatR;
 using TradeFlow.Application.Abstractions.Persistence;
 using TradeFlow.Application.Exceptions;
 using TradeFlow.Domain.Enums;
@@ -10,11 +10,12 @@ namespace TradeFlow.Application.Orders.Commands.CancelOrder
     /// that has not been submitted to the trading system.
     /// </summary>
     public sealed class CancelOrderHandler
+        : IRequestHandler<CancelOrderCommand>
     {
         private readonly IOrderRepository _orderRepository;
         private readonly IUnitOfWork _unitOfWork;
 
-        public CancelOrderHandler( 
+        public CancelOrderHandler(
             IOrderRepository orderRepository,
             IUnitOfWork unitOfWork)
         {
@@ -25,7 +26,7 @@ namespace TradeFlow.Application.Orders.Commands.CancelOrder
             _unitOfWork = unitOfWork;
         }
 
-        public async Task HandleAsync(
+        public async Task Handle(
             CancelOrderCommand command,
             CancellationToken cancellationToken = default)
         {

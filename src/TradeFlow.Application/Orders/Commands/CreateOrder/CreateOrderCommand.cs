@@ -1,4 +1,5 @@
-﻿using TradeFlow.Domain.Enums;
+﻿using MediatR;
+using TradeFlow.Domain.Enums;
 
 namespace TradeFlow.Application.Orders.Commands.CreateOrder
 {
@@ -8,5 +9,5 @@ namespace TradeFlow.Application.Orders.Commands.CreateOrder
         OrderSide Side,
         OrderType Type,
         decimal Quantity,
-        decimal? LimitPrice = null);
+        decimal? LimitPrice = null) : IRequest<Guid>;
 }

@@ -1,4 +1,4 @@
-﻿
+﻿using MediatR;
 using TradeFlow.Application.Abstractions.Persistence;
 using TradeFlow.Application.Exceptions;
 using TradeFlow.Domain.Entities;
@@ -13,6 +13,7 @@ namespace TradeFlow.Application.Orders.Commands.ProcessExecution
     /// Conflicting executions are rejected by the domain aggregate.
     /// </remarks>
     public sealed class ProcessExecutionHandler
+        : IRequestHandler<ProcessExecutionCommand>
     {
         private readonly IOrderRepository _orderRepository;
         private readonly IUnitOfWork _unitOfWork;
@@ -28,7 +29,7 @@ namespace TradeFlow.Application.Orders.Commands.ProcessExecution
             _unitOfWork = unitOfWork;
         }
 
-        public async Task HandleAsync(
+        public async Task Handle(
             ProcessExecutionCommand command,
             CancellationToken cancellationToken = default)
         {

@@ -1,15 +1,19 @@
-﻿using TradeFlow.Application.Abstractions.Persistence;
+﻿using MediatR;
+using TradeFlow.Application.Abstractions.Persistence;
 using TradeFlow.Domain.Entities;
 
 namespace TradeFlow.Application.Orders.Commands.CreateOrder
 {
     // Handles the creation and persistence of a new trading order.
     public sealed class CreateOrderHandler
+        : IRequestHandler<CreateOrderCommand, Guid>
     {
         private readonly IOrderRepository _orderRepository;
         private readonly IUnitOfWork _unitOfWork;
 
-        public CreateOrderHandler(IOrderRepository orderRepository, IUnitOfWork unitOfWork)
+        public CreateOrderHandler(
+            IOrderRepository orderRepository,
+            IUnitOfWork unitOfWork)
         {
             ArgumentNullException.ThrowIfNull(orderRepository);
             ArgumentNullException.ThrowIfNull(unitOfWork);
@@ -18,8 +22,8 @@ namespace TradeFlow.Application.Orders.Commands.CreateOrder
             _unitOfWork = unitOfWork;
         }
 
-        // Creates a new order and returns its identifier
-        public async Task<Guid> HandleAsync(
+        // Creates a new order and returns its identifier.
+        public async Task<Guid> Handle(
             CreateOrderCommand command,
             CancellationToken cancellationToken = default)
         {

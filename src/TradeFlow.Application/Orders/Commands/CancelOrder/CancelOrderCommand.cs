@@ -1,4 +1,7 @@
-﻿namespace TradeFlow.Application.Orders.Commands.CancelOrder
+﻿using MediatR;
+
+namespace TradeFlow.Application.Orders.Commands.CancelOrder
 {
-    public sealed record CancelOrderCommand(Guid OrderId);
+    public sealed record CancelOrderCommand(
+        Guid OrderId) : IRequest;
 }

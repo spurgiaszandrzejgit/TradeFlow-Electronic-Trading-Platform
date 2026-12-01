@@ -28,14 +28,14 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_PartialExecution_UpdatesOrder()
+        public async Task Handle_PartialExecution_UpdatesOrder()
         {
             // Arrange
             var order = CreateSubmittedOrder();
             var command = CreateCommand(order);
 
             // Act
-            await _handler.HandleAsync(command);
+            await _handler.Handle(command);
 
             // Assert
             Assert.Equal(OrderStatus.PartiallyFilled, order.Status);
@@ -60,7 +60,7 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_FullExecution_FillsOrder()
+        public async Task Handle_FullExecution_FillsOrder()
         {
             var order = CreateSubmittedOrder();
 
@@ -68,7 +68,7 @@ namespace TradeFlow.Application.Tests.Orders
                 order,
                 quantity: 100m);
 
-            await _handler.HandleAsync(command);
+            await _handler.Handle(command);
 
             Assert.Equal(OrderStatus.Filled, order.Status);
             Assert.Equal(100m, order.FilledQuantity);
@@ -80,17 +80,17 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_MultipleExecutions_UpdatesTotals()
+        public async Task Handle_MultipleExecutions_UpdatesTotals()
         {
             var order = CreateSubmittedOrder();
 
-            await _handler.HandleAsync(
+            await _handler.Handle(
                 CreateCommand(order, "EXEC-001", 40m, 150m));
 
-            await _handler.HandleAsync(
+            await _handler.Handle(
                 CreateCommand(order, "EXEC-002", 30m, 151m));
 
-            await _handler.HandleAsync(
+            await _handler.Handle(
                 CreateCommand(order, "EXEC-003", 30m, 152m));
 
             Assert.Equal(OrderStatus.Filled, order.Status);
@@ -103,13 +103,13 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_IdenticalDuplicate_DoesNotSaveAgain()
+        public async Task Handle_IdenticalDuplicate_DoesNotSaveAgain()
         {
             var order = CreateSubmittedOrder();
             var command = CreateCommand(order);
 
-            await _handler.HandleAsync(command);
-            await _handler.HandleAsync(command);
+            await _handler.Handle(command);
+            await _handler.Handle(command);
 
             Assert.Single(order.Executions);
             Assert.Equal(40m, order.FilledQuantity);
@@ -120,7 +120,7 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_DuplicateAfterFill_DoesNotSaveAgain()
+        public async Task Handle_DuplicateAfterFill_DoesNotSaveAgain()
         {
             var order = CreateSubmittedOrder();
 
@@ -128,8 +128,8 @@ namespace TradeFlow.Application.Tests.Orders
                 order,
                 quantity: 100m);
 
-            await _handler.HandleAsync(command);
-            await _handler.HandleAsync(command);
+            await _handler.Handle(command);
+            await _handler.Handle(command);
 
             Assert.Equal(OrderStatus.Filled, order.Status);
             Assert.Equal(100m, order.FilledQuantity);
@@ -141,13 +141,13 @@ namespace TradeFlow.Application.Tests.Orders
         [InlineData("Quantity")]
         [InlineData("Price")]
         [InlineData("ExecutedAt")]
-        public async Task HandleAsync_ConflictingDuplicate_ThrowsException(
+        public async Task Handle_ConflictingDuplicate_ThrowsException(
             string conflictingField)
         {
             var order = CreateSubmittedOrder();
             var original = CreateCommand(order);
 
-            await _handler.HandleAsync(original);
+            await _handler.Handle(original);
 
             var conflicting = conflictingField switch
             {
@@ -162,7 +162,7 @@ namespace TradeFlow.Application.Tests.Orders
             };
 
             await Assert.ThrowsAsync<InvalidOperationException>(
-                () => _handler.HandleAsync(conflicting));
+                () => _handler.Handle(conflicting));
 
             Assert.Single(order.Executions);
             Assert.Equal(40m, order.FilledQuantity);
@@ -174,7 +174,7 @@ namespace TradeFlow.Application.Tests.Orders
         [InlineData(OrderStatus.Pending)]
         [InlineData(OrderStatus.Cancelled)]
         [InlineData(OrderStatus.Rejected)]
-        public async Task HandleAsync_InvalidOrderState_RejectsExecution(
+        public async Task Handle_InvalidOrderState_RejectsExecution(
             OrderStatus status)
         {
             var order = Order.Create(
@@ -204,7 +204,7 @@ namespace TradeFlow.Application.Tests.Orders
             _repository.Seed(order);
 
             await Assert.ThrowsAsync<InvalidOperationException>(
-                () => _handler.HandleAsync(CreateCommand(order)));
+                () => _handler.Handle(CreateCommand(order)));
 
             Assert.Equal(status, order.Status);
             Assert.Empty(order.Executions);
@@ -218,7 +218,7 @@ namespace TradeFlow.Application.Tests.Orders
         [InlineData("Quantity")]
         [InlineData("Price")]
         [InlineData("ExecutedAt")]
-        public async Task HandleAsync_InvalidExecutionData_DoesNotLoadOrder(
+        public async Task Handle_InvalidExecutionData_DoesNotLoadOrder(
             string invalidField)
         {
             var order = CreateSubmittedOrder();
@@ -239,7 +239,7 @@ namespace TradeFlow.Application.Tests.Orders
             };
 
             await Assert.ThrowsAnyAsync<ArgumentException>(
-                () => _handler.HandleAsync(invalid));
+                () => _handler.Handle(invalid));
 
             Assert.Equal(0, _repository.GetByIdCallCount);
             Assert.Equal(0, _unitOfWork.SaveChangesCallCount);
@@ -247,7 +247,7 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_Overfill_DoesNotSaveChanges()
+        public async Task Handle_Overfill_DoesNotSaveChanges()
         {
             var order = CreateSubmittedOrder();
 
@@ -256,7 +256,7 @@ namespace TradeFlow.Application.Tests.Orders
                 quantity: 101m);
 
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-                () => _handler.HandleAsync(command));
+                () => _handler.Handle(command));
 
             Assert.Equal(OrderStatus.Submitted, order.Status);
             Assert.Empty(order.Executions);
@@ -265,7 +265,7 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_LimitPriceViolation_DoesNotSaveChanges()
+        public async Task Handle_LimitPriceViolation_DoesNotSaveChanges()
         {
             var order = Order.Create(
                 "AAPL",
@@ -283,7 +283,7 @@ namespace TradeFlow.Application.Tests.Orders
                 price: 151m);
 
             await Assert.ThrowsAsync<InvalidOperationException>(
-                () => _handler.HandleAsync(command));
+                () => _handler.Handle(command));
 
             Assert.Empty(order.Executions);
             Assert.Equal(OrderStatus.Submitted, order.Status);
@@ -291,7 +291,7 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_OrderNotFound_ThrowsException()
+        public async Task Handle_OrderNotFound_ThrowsException()
         {
             var orderId = Guid.NewGuid();
 
@@ -304,7 +304,7 @@ namespace TradeFlow.Application.Tests.Orders
 
             var exception =
                 await Assert.ThrowsAsync<OrderNotFoundException>(
-                    () => _handler.HandleAsync(command));
+                    () => _handler.Handle(command));
 
             Assert.Equal(orderId, exception.OrderId);
             Assert.Equal(1, _repository.GetByIdCallCount);
@@ -312,17 +312,17 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_NullCommand_ThrowsException()
+        public async Task Handle_NullCommand_ThrowsException()
         {
             await Assert.ThrowsAsync<ArgumentNullException>(
-                () => _handler.HandleAsync(null!));
+                () => _handler.Handle(null!));
 
             Assert.Equal(0, _repository.GetByIdCallCount);
             Assert.Equal(0, _unitOfWork.SaveChangesCallCount);
         }
 
         [Fact]
-        public async Task HandleAsync_CancelledToken_DoesNotModifyOrder()
+        public async Task Handle_CancelledToken_DoesNotModifyOrder()
         {
             var order = CreateSubmittedOrder();
 
@@ -330,7 +330,7 @@ namespace TradeFlow.Application.Tests.Orders
             source.Cancel();
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => _handler.HandleAsync(
+                () => _handler.Handle(
                     CreateCommand(order),
                     source.Token));
 
@@ -341,13 +341,13 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_ValidCommand_PropagatesCancellationToken()
+        public async Task Handle_ValidCommand_PropagatesCancellationToken()
         {
             var order = CreateSubmittedOrder();
 
             using var source = new CancellationTokenSource();
 
-            await _handler.HandleAsync(
+            await _handler.Handle(
                 CreateCommand(order),
                 source.Token);
 
@@ -361,7 +361,7 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_RepositoryFailure_DoesNotSaveChanges()
+        public async Task Handle_RepositoryFailure_DoesNotSaveChanges()
         {
             var order = CreateSubmittedOrder();
 
@@ -372,7 +372,7 @@ namespace TradeFlow.Application.Tests.Orders
 
             var exception =
                 await Assert.ThrowsAsync<InvalidOperationException>(
-                    () => _handler.HandleAsync(CreateCommand(order)));
+                    () => _handler.Handle(CreateCommand(order)));
 
             Assert.Same(expectedException, exception);
             Assert.Empty(order.Executions);
@@ -381,7 +381,7 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_SaveFailure_PropagatesException()
+        public async Task Handle_SaveFailure_PropagatesException()
         {
             var order = CreateSubmittedOrder();
 
@@ -392,7 +392,7 @@ namespace TradeFlow.Application.Tests.Orders
 
             var exception =
                 await Assert.ThrowsAsync<InvalidOperationException>(
-                    () => _handler.HandleAsync(CreateCommand(order)));
+                    () => _handler.Handle(CreateCommand(order)));
 
             Assert.Same(expectedException, exception);
             Assert.Equal(1, _unitOfWork.SaveChangesCallCount);
@@ -403,7 +403,7 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task HandleAsync_ValidCommand_AppliesExecutionBeforeSaving()
+        public async Task Handle_ValidCommand_AppliesExecutionBeforeSaving()
         {
             var order = CreateSubmittedOrder();
 
@@ -418,7 +418,7 @@ namespace TradeFlow.Application.Tests.Orders
                 Assert.Equal(1, _repository.GetByIdCallCount);
             };
 
-            await _handler.HandleAsync(CreateCommand(order));
+            await _handler.Handle(CreateCommand(order));
 
             Assert.Equal(1, _unitOfWork.SaveChangesCallCount);
         }
