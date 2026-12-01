@@ -1,5 +1,8 @@
 ﻿
+using MediatR;
 using TradeFlow.Application.Common.Enums;
+using TradeFlow.Application.Common.Models;
+using TradeFlow.Application.Orders.DTOs;
 using TradeFlow.Domain.Enums;
 
 namespace TradeFlow.Application.Orders.Queries.GetOrders
@@ -14,5 +17,6 @@ namespace TradeFlow.Application.Orders.Queries.GetOrders
         OrderStatus? Status = null,
         OrderSide? Side = null,
         OrderType? Type = null,
-        SortDirection SortDirection = SortDirection.Descending);
+        SortDirection SortDirection = SortDirection.Descending)
+        : IRequest<PagedResult<OrderSummaryDto>>;
 }

@@ -1,4 +1,5 @@
 ﻿
+using MediatR;
 using TradeFlow.Application.Abstractions.Persistence;
 using TradeFlow.Application.Common.Models;
 using TradeFlow.Application.Orders.DTOs;
@@ -9,6 +10,9 @@ namespace TradeFlow.Application.Orders.Queries.GetOrders
     /// Retrieves a filtered and paginated list of orders.
     /// </summary>
     public sealed class GetOrdersHandler
+        : IRequestHandler<
+            GetOrdersQuery,
+            PagedResult<OrderSummaryDto>>
     {
         private const int MaxPageSize = 100;
 
@@ -22,7 +26,7 @@ namespace TradeFlow.Application.Orders.Queries.GetOrders
             _orderReadRepository = orderReadRepository;
         }
 
-        public async Task<PagedResult<OrderSummaryDto>> HandleAsync(
+        public async Task<PagedResult<OrderSummaryDto>> Handle(
             GetOrdersQuery query,
             CancellationToken cancellationToken = default)
         {
@@ -104,4 +108,3 @@ namespace TradeFlow.Application.Orders.Queries.GetOrders
         }
     }
 }
-

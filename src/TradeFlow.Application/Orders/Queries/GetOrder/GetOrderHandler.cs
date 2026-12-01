@@ -1,4 +1,5 @@
 ﻿
+using MediatR;
 using TradeFlow.Application.Abstractions.Persistence;
 using TradeFlow.Application.Exceptions;
 using TradeFlow.Application.Orders.DTOs;
@@ -10,6 +11,7 @@ namespace TradeFlow.Application.Orders.Queries.GetOrder
     /// Retrieves an order and maps it to a read-only DTO.
     /// </summary>
     public sealed class GetOrderHandler
+        : IRequestHandler<GetOrderQuery, OrderDto>
     {
         private readonly IOrderRepository _orderRepository;
 
@@ -21,7 +23,7 @@ namespace TradeFlow.Application.Orders.Queries.GetOrder
             _orderRepository = orderRepository;
         }
 
-        public async Task<OrderDto> HandleAsync(
+        public async Task<OrderDto> Handle(
             GetOrderQuery query,
             CancellationToken cancellationToken = default)
         {
@@ -51,4 +53,3 @@ namespace TradeFlow.Application.Orders.Queries.GetOrder
         }
     }
 }
-
