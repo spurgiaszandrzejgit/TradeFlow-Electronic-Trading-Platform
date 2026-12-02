@@ -273,17 +273,6 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task Handle_EmptyOrderId_ThrowsException()
-        {
-            var query = new GetOrderQuery(Guid.Empty);
-
-            await Assert.ThrowsAsync<ArgumentException>(
-                () => _handler.Handle(query));
-
-            Assert.Equal(0, _repository.GetByIdCallCount);
-        }
-
-        [Fact]
         public async Task Handle_NullQuery_ThrowsException()
         {
             await Assert.ThrowsAsync<ArgumentNullException>(

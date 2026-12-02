@@ -1,5 +1,4 @@
-﻿
-using MediatR;
+﻿using MediatR;
 using TradeFlow.Application.Abstractions.Persistence;
 using TradeFlow.Application.Exceptions;
 using TradeFlow.Application.Orders.DTOs;
@@ -30,13 +29,6 @@ namespace TradeFlow.Application.Orders.Queries.GetOrder
             ArgumentNullException.ThrowIfNull(query);
 
             cancellationToken.ThrowIfCancellationRequested();
-
-            if (query.OrderId == Guid.Empty)
-            {
-                throw new ArgumentException(
-                    "Order ID must not be empty.",
-                    nameof(query.OrderId));
-            }
 
             var order = await _orderRepository.GetByIdAsync(
                 query.OrderId,

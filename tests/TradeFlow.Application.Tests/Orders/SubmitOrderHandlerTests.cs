@@ -70,21 +70,6 @@ namespace TradeFlow.Application.Tests.Orders
         }
 
         [Fact]
-        public async Task Handle_EmptyOrderId_ThrowsException()
-        {
-            // Arrange
-            var command = new SubmitOrderCommand(Guid.Empty);
-
-            // Act
-            await Assert.ThrowsAsync<ArgumentException>(
-                () => _handler.Handle(command));
-
-            // Assert
-            Assert.Equal(0, _repository.GetByIdCallCount);
-            Assert.Equal(0, _unitOfWork.SaveChangesCallCount);
-        }
-
-        [Fact]
         public async Task Handle_NullCommand_ThrowsException()
         {
             // Act

@@ -34,13 +34,6 @@ namespace TradeFlow.Application.Orders.Commands.CancelOrder
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (command.OrderId == Guid.Empty)
-            {
-                throw new ArgumentException(
-                    "Order ID must not be empty.",
-                    nameof(command.OrderId));
-            }
-
             var order = await _orderRepository.GetByIdAsync(
                 command.OrderId,
                 cancellationToken);
