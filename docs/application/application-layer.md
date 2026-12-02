@@ -1,692 +1,169 @@
-
 # Application Layer
 
-## Overview
+The Application Layer coordinates trading use cases and defines contracts for external dependencies. It depends on the Domain Layer but not on EF Core, SQL Server, messaging or presentation implementations.
 
-The Application Layer coordinates business use cases
-and defines contracts for external dependencies.
-
-It depends on the Domain Layer and remains independent
-of persistence, messaging, and presentation technologies.
-
-The current implementation follows a manual CQRS approach,
-separating command operations from query operations.
+Steps 15–18 introduced manual CQRS. Step 19 migrated the existing handlers to MediatR and introduced centralized validation, logging and pipeline integration tests without changing domain ownership of business rules.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    Caller[Caller]
-
-    CH[Command Handlers]
-    QH[Query Handlers]
-
-    Domain[Domain Layer]
-    WR[IOrderRepository]
-    RR[IOrderReadRepository]
-    UOW[IUnitOfWork]
-
-    DTO[Read Models / DTOs]
-
-    Caller --> CH
-    Caller --> QH
-
-    CH --> Domain
-    CH --> WR
-    CH --> UOW
-
+    C[Caller] --> S[ISender]
+    S --> L[LoggingBehavior]
+    L --> V[ValidationBehavior]
+    V --> CH[Command Handlers]
+    V --> QH[Query Handlers]
+    CH --> D[Domain Aggregate]
+    CH --> WR[IOrderRepository]
+    CH --> U[IUnitOfWork]
     QH --> WR
-    QH --> RR
-    QH --> DTO
+    QH --> RR[IOrderReadRepository]
+    QH --> DTO[Application DTOs]
 ```
 
-## Implemented Use Cases
+MediatR provides in-process request dispatch, not distributed messaging. CQRS separates commands from queries without requiring separate databases or event sourcing.
 
-| Use Case | Type | Status |
+## Use cases
+
+| Request | Response | Responsibility |
 |---|---|---|
-| CreateOrder | Command | Implemented |
-| CancelOrder | Command | Implemented — local cancellation only |
-| SubmitOrder | Command | Implemented — dispatch confirmation only |
-| ProcessExecution | Command | Implemented |
-| GetOrder | Query | Implemented |
-| GetOrders | Query | Implemented — filtering, sorting and pagination |
+| CreateOrderCommand | Guid | Create and save a pending order |
+| CancelOrderCommand | None | Cancel a pending order locally |
+| SubmitOrderCommand | None | Record submission confirmation |
+| ProcessExecutionCommand | None | Apply an execution and persist changes |
+| GetOrderQuery | OrderDto | Retrieve detailed order information |
+| GetOrdersQuery | PagedResult of OrderSummaryDto | Search orders |
 
-## Command Query Responsibility Segregation
+Submission does not dispatch FIX messages. External cancellation confirmation and coordination with queued dispatch remain planned. Duplicate executions are handled by the domain; unchanged aggregates are not saved again by the execution handler.
 
-The Application Layer separates operations that modify
-business state from operations that retrieve information.
+## Request pipeline
 
-### Commands
+`AddApplication()` registers MediatR handlers and FluentValidation validators from the Application assembly. Open generic behaviors are registered in this order:
 
-Commands represent an intention to modify application state.
-
-Implemented commands:
-
-- CreateOrderCommand
-- CancelOrderCommand
-- SubmitOrderCommand
-- ProcessExecutionCommand
-
-Command handlers coordinate domain operations,
-repository access, and persistence.
-
-Business invariants remain the responsibility
-of the Domain Layer.
-
-### Queries
-
-Queries retrieve information without modifying
-business state.
-
-Implemented queries:
-
-- GetOrderQuery
-- GetOrdersQuery
-
-Query handlers return DTOs rather than exposing
-domain entities directly to callers.
-
-```mermaid
-flowchart LR
-    Caller[Caller]
-
-    Caller --> Command
-    Caller --> Query
-
-    Command --> CH[Command Handler]
-    Query --> QH[Query Handler]
-
-    CH --> Domain[Domain Aggregate]
-    Domain --> WR[Write Repository]
-
-    QH --> RR[Read Repository]
-    RR --> DTO[Read Model]
+```csharp
+configuration.AddOpenBehavior(typeof(LoggingBehavior<,>));
+configuration.AddOpenBehavior(typeof(ValidationBehavior<,>));
 ```
 
-The current implementation uses manually implemented
-handlers without a mediator library.
-
-MediatR integration is planned as a subsequent
-refactoring step.
-
-## Create Order Flow
+Logging wraps validation so rejected requests are logged as well as successful requests. Callers should dispatch requests through `ISender.Send`; invoking handlers directly bypasses the pipeline.
 
 ```mermaid
 sequenceDiagram
     participant C as Caller
-    participant H as CreateOrderHandler
-    participant D as Order
-    participant R as IOrderRepository
-    participant U as IUnitOfWork
-
-    C->>H: CreateOrderCommand
-    H->>D: Create()
-    D-->>H: Pending Order
-    H->>R: AddAsync()
-    H->>U: SaveChangesAsync()
-    H-->>C: OrderId
-```
-
-## Cancel Order Flow
-
-Local cancellation is supported for orders that have
-not been submitted to the external trading system.
-
-```mermaid
-sequenceDiagram
-    participant C as Caller
-    participant H as CancelOrderHandler
-    participant R as IOrderRepository
-    participant D as Order
-    participant U as IUnitOfWork
-
-    C->>H: CancelOrderCommand
-    H->>R: GetByIdAsync()
-    R-->>H: Order
-
-    alt Order not found
-        H-->>C: OrderNotFoundException
-    else Order is Pending
-        H->>D: Cancel()
-        H->>U: SaveChangesAsync()
-        H-->>C: Success
-    else Order is not Pending
-        H-->>C: InvalidOperationException
+    participant L as LoggingBehavior
+    participant V as ValidationBehavior
+    participant H as Handler
+    C->>L: Send request via ISender
+    L->>L: Log start and start timer
+    L->>V: Validate request
+    alt Invalid request
+        V-->>L: ValidationException
+        L->>L: Log warning
+        L-->>C: Rethrow exception
+    else Valid request
+        V->>H: Execute handler
+        alt Success
+            H-->>V: Response
+            V-->>L: Response
+            L->>L: Log completion and duration
+            L-->>C: Response
+        else Failure
+            H-->>V: Exception
+            V-->>L: Exception
+            L->>L: Log classified failure
+            L-->>C: Rethrow exception
+        end
     end
 ```
 
-### Cancellation Policy
+The host is responsible for configuring logging providers and persistence implementations. The Application Layer only registers its own services.
 
-- Pending orders can be cancelled locally.
-- Submitted and partially filled orders require
-  external cancellation confirmation.
-- Terminal orders cannot be cancelled.
-- Previously executed quantities are preserved.
-- Orders are never deleted as part of cancellation.
+## Validation and business rules
 
-### Current Limitations
+Each of the six requests has a FluentValidation validator. `ValidationBehavior` runs validators sequentially, uses an independent validation context for each validator, aggregates failures and throws `ValidationException` before invoking the handler.
 
-The current implementation assumes that pending
-orders have not been queued for external dispatch.
-
-Future messaging and FIX integration must coordinate
-cancellation with order dispatch and handle concurrent
-execution reports.
-
-Persistent concurrency control and transactional
-guarantees will be introduced in later phases.
-
-## Submit Order Flow
-
-The SubmitOrder use case records the transition
-of an order to the Submitted state.
-
-It does not communicate directly with an external
-trading venue.
-
-```mermaid
-sequenceDiagram
-    participant C as Caller
-    participant H as SubmitOrderHandler
-    participant R as IOrderRepository
-    participant D as Order
-    participant U as IUnitOfWork
-
-    C->>H: SubmitOrderCommand
-    H->>R: GetByIdAsync()
-    R-->>H: Order
-
-    alt Order not found
-        H-->>C: OrderNotFoundException
-    else Order found
-        H->>D: MarkSubmitted()
-        H->>U: SaveChangesAsync()
-        H-->>C: Success
-    end
-```
-
-### Submission Policy
-
-- Submission must respect domain state transitions.
-- Invalid state transitions are rejected.
-- Submission state changes are persisted.
-- Actual external dispatch is not implemented.
-- FIX communication will be introduced later.
-
-## Process Execution Flow
-
-The ProcessExecution use case coordinates the processing
-of execution information associated with an existing order.
-
-The Domain Layer remains responsible for validating
-execution quantities and maintaining order invariants.
-
-```mermaid
-flowchart TD
-    A[ProcessExecutionCommand]
-    B[ProcessExecutionHandler]
-    C[Load Order]
-    D[Apply Domain Execution]
-    E[Update Order State]
-    F[Persist Changes]
-
-    A --> B
-    B --> C
-    C --> D
-    D --> E
-    E --> F
-```
-
-### Execution Responsibilities
-
-- Retrieve the corresponding order.
-- Coordinate execution processing.
-- Delegate business rules to the Domain Layer.
-- Maintain executed and remaining quantities.
-- Maintain execution value and average execution price.
-- Persist successful state changes.
-
-External FIX ExecutionReport processing and persistent
-execution idempotency will be addressed during
-messaging and infrastructure integration.
-
-## Get Order Flow
-
-The GetOrder use case retrieves detailed information
-about an individual order.
-
-Domain entities are mapped to application DTOs
-before being returned to callers.
-
-```mermaid
-sequenceDiagram
-    participant C as Caller
-    participant H as GetOrderHandler
-    participant R as IOrderRepository
-    participant M as OrderMapper
-
-    C->>H: GetOrderQuery
-    H->>R: GetByIdAsync()
-    R-->>H: Order
-
-    alt Order not found
-        H-->>C: OrderNotFoundException
-    else Order found
-        H->>M: Map Order
-        M-->>H: OrderDto
-        H-->>C: OrderDto
-    end
-```
-
-## Get Orders Flow
-
-The GetOrders use case retrieves a paginated
-collection of lightweight order read models.
-
-Unlike command operations, it does not require
-loading complete domain aggregates.
-
-```mermaid
-sequenceDiagram
-    participant C as Caller
-    participant H as GetOrdersHandler
-    participant R as IOrderReadRepository
-
-    C->>H: GetOrdersQuery
-    H->>H: Validate query
-    H->>H: Build OrderSearchCriteria
-    H->>R: SearchAsync(criteria)
-    R-->>H: PagedResult of OrderSummaryDto
-    H-->>C: PagedResult of OrderSummaryDto
-```
-
-### Supported Filters
-
-| Filter | Description |
+| Responsibility | Location |
 |---|---|
-| Symbol | Trading instrument |
-| Status | Current order status |
-| Side | Buy or Sell |
-| Type | Market or Limit |
+| Required fields, enum values, positive quantities and prices | Request validators |
+| Pagination bounds and offset overflow | GetOrdersQueryValidator |
+| Symbol normalization and use case coordination | Handlers / domain creation |
+| Order existence and local cancellation policy | Handlers |
+| State transitions, overfill protection and execution consistency | Domain |
+| Database constraints and concurrency | Future infrastructure |
 
-Multiple filters can be combined in a single query.
+Domain invariants remain enforced even when requests are constructed outside MediatR. Request validators do not perform database lookups. Sequential validation avoids concurrent access to shared scoped dependencies if asynchronous rules are introduced later.
 
-### Pagination
+## Logging and cancellation
 
-Order searches support page-based pagination.
+`LoggingBehavior` uses `ILogger<T>` and `Stopwatch` for structured logging and elapsed time measurement.
 
-Pagination parameters:
-
-- PageNumber
-- PageSize
-- Offset
-
-Pagination results include:
-
-- Items
-- TotalCount
-- PageNumber
-- PageSize
-- TotalPages
-- HasPreviousPage
-- HasNextPage
-
-The default query returns the first page
-with a page size of 20.
-
-Empty search results are represented by an empty
-collection rather than an exception.
-
-### Sorting
-
-Order searches support:
-
-- Ascending sorting.
-- Descending sorting.
-
-The current search behavior uses CreatedAt as the
-primary sorting field and Id as a secondary field
-to provide deterministic ordering.
-
-The default sorting direction is descending.
-
-Concrete database implementations must preserve
-the defined search and ordering semantics.
-
-### Query Validation
-
-Invalid pagination parameters and unsupported
-enumeration values must be rejected before
-repository execution.
-
-Validation is currently performed without
-external validation libraries or mediator
-pipeline behaviors.
-
-## Read and Write Models
-
-The Application Layer separates domain aggregates
-from application read models.
-
-```mermaid
-flowchart TD
-    A[Order Domain Aggregate]
-
-    A --> B[OrderMapper]
-    B --> C[OrderDto]
-    B --> D[ExecutionDto]
-
-    R[IOrderReadRepository]
-    R --> E[OrderSummaryDto]
-    E --> F[PagedResult]
-```
-
-### Application DTOs
-
-| DTO | Responsibility |
+| Outcome | Log level |
 |---|---|
-| OrderDto | Detailed order representation |
-| ExecutionDto | Execution information |
-| OrderSummaryDto | Lightweight order list representation |
+| Request started | Debug |
+| Successful completion | Information |
+| Validation failure or missing order | Warning |
+| Requested cancellation | Debug |
+| Unexpected exception | Error |
 
-### OrderSummaryDto
+Logs include request type, elapsed milliseconds and, where applicable, validation error count or exception type. Raw request/response payloads, order identifiers and exception details are not logged by this behavior. This reduces exposure of trading data but limits diagnostic detail; host-level observability will require an explicit data protection policy.
 
-The order summary read model contains:
+Cancellation tokens are forwarded through behaviors, handlers and persistence contracts. Exceptions propagate to callers without automatic retries or conversion to successful responses. Cancellation does not itself guarantee rollback.
 
-| Property | Description |
-|---|---|
-| Id | Unique order identifier |
-| Symbol | Trading instrument |
-| Side | Order direction |
-| Type | Order type |
-| Status | Current order status |
-| Quantity | Original order quantity |
-| LimitPrice | Optional limit price |
-| FilledQuantity | Executed quantity |
-| RemainingQuantity | Unexecuted quantity |
-| ActiveQuantity | Quantity still active for execution |
-| TotalExecutedValue | Total execution value |
-| AverageExecutionPrice | Average execution price |
-| IsTerminal | Terminal state indicator |
-| CreatedAt | Order creation timestamp |
-
-RemainingQuantity and ActiveQuantity represent
-different concepts.
-
-A cancelled order may have a positive remaining
-quantity while its active quantity is zero.
-
-### Read Model Principles
-
-- DTOs do not contain domain behavior.
-- DTOs do not expose mutable domain aggregates.
-- Read models are optimized for application queries.
-- Query operations do not modify domain state.
-- Read models can be projected directly from
-  persistent storage in future implementations.
-
-## Persistence Contracts
-
-The Application Layer defines the following
-persistence abstractions.
+## Persistence and read models
 
 | Contract | Responsibility |
 |---|---|
-| IOrderRepository | Domain aggregate retrieval and persistence operations |
+| IOrderRepository | Retrieve and add domain aggregates |
 | IOrderReadRepository | Filtered, sorted and paginated order searches |
-| IUnitOfWork | Persistence coordination |
+| IUnitOfWork | Coordinate persistence via SaveChangesAsync |
 
-```mermaid
-flowchart TD
-    subgraph Application
-        CH[Command Handlers]
-        QH[Query Handlers]
+`OrderDto` and `ExecutionDto` expose detailed information without returning mutable domain aggregates. `OrderSummaryDto` supports lightweight order lists.
 
-        WR[IOrderRepository]
-        RR[IOrderReadRepository]
-        UOW[IUnitOfWork]
+`GetOrdersQuery` supports Symbol, Status, Side and Type filters. Defaults are page 1, page size 20 and descending order; the maximum page size is 100. Sorting uses CreatedAt and Id as a tie-breaker, as demonstrated by the fake repository. Concrete persistence must preserve these semantics. Blank symbols are treated as no filter; nonblank symbols are trimmed and normalized to uppercase.
 
-        CH --> WR
-        CH --> UOW
+`PagedResult<T>` contains items, total count, page metadata and navigation flags. Remaining quantity and active quantity are distinct: a cancelled order can retain an unexecuted quantity while having no active quantity.
 
-        QH --> WR
-        QH --> RR
-    end
+## Testing strategy
 
-    subgraph Infrastructure - Planned
-        EF[EF Core]
-        DB[(SQL Server)]
-        EF --> DB
-    end
+| Test group | Expected cases | Purpose |
+|---|---:|---|
+| Handler unit tests | 103 | Use case orchestration and domain interaction |
+| Validator unit tests | 59 | Request validation rules |
+| LoggingBehavior unit tests | 15 | Logging, timing and data protection |
+| ValidationBehavior unit tests | 11 | Aggregation, async validation and cancellation |
+| Command pipeline tests | 8 | Command dispatch and validation |
+| Query pipeline tests | 6 | Query dispatch and validation |
+| Pipeline behavior tests | 5 | Registration and execution order |
+| Pipeline resilience tests | 10 | Cancellation and exception propagation |
+| **Application total** | **217** | |
 
-    EF -. Implements .-> WR
-    EF -. Implements .-> RR
-    EF -. Implements .-> UOW
+Together with 78 Domain tests, the expected solution baseline is 295 cases. Confirm the actual count and outcome with a fresh test run; these figures are not measured code coverage.
+
+`ApplicationTestContext` creates an isolated DI container and scope per test, using real application registrations and fake dependencies (`FakeOrderRepository`, `FakeOrderReadRepository`, `FakeUnitOfWork`, `FakeLogger<T>`). Direct handler tests intentionally bypass the pipeline; integration tests use `ISender`.
+
+```bash
+dotnet test TradeFlow.slnx
+dotnet test tests/TradeFlow.Application.Tests/TradeFlow.Application.Tests.csproj --filter "FullyQualifiedName~TradeFlow.Application.Tests.Integration"
 ```
 
-Concrete implementations will be introduced
-in the Infrastructure Layer using EF Core.
+Fake persistence does not simulate SQL transactions, rollback, EF Core translation or database constraints. These require infrastructure integration tests.
 
-The Application Layer does not depend on:
+## Architecture decisions and trade-offs
 
-- DbContext
-- DbSet
-- SQL Server
-- Database-specific query implementations
-- Messaging infrastructure
-
-Separating read and write contracts does not
-require separate physical databases.
-
-A single SQL Server database can support both
-contracts during the initial implementation.
-
-## Error Handling
-
-Application handlers propagate errors to callers
-when operations cannot be completed successfully.
-
-Current error handling covers:
-
-- Missing orders.
-- Invalid application input.
-- Invalid domain state transitions.
-- Repository failures.
-- Operation cancellation.
-
-Unexpected infrastructure exceptions are not
-silently ignored.
-
-Centralized HTTP exception handling and error
-response mapping will be introduced in the API Layer.
-
-## Cancellation Support
-
-Asynchronous application operations support
-CancellationToken propagation.
-
-Cancellation tokens are forwarded to repository
-and persistence operations where applicable.
-
-This allows future HTTP requests and background
-processing operations to support cooperative
-cancellation.
-
-## Testing Strategy
-
-Application unit tests use manually implemented
-test doubles instead of concrete infrastructure.
-
-### Test Doubles
-
-| Test Double | Responsibility |
+| Decision | Rationale / trade-off |
 |---|---|
-| FakeOrderRepository | In-memory domain aggregate storage |
-| FakeOrderReadRepository | In-memory order search operations |
-| FakeUnitOfWork | Persistence coordination simulation |
+| MediatR 12.5.0 | In-process dispatch and reusable behaviors; adds a library dependency and indirect execution flow |
+| FluentValidation 12.2.0 | Declarative request rules and independent tests; domain invariants still need enforcement |
+| Specific repository contracts | Explicit persistence responsibilities without generic repository abstractions |
+| ILogger abstraction | Host-independent structured logging; providers are configured later |
+| No automatic retry behavior | Avoid unsafe repeated trading operations; reliability requires explicit idempotency and transaction design |
 
-FakeOrderReadRepository supports:
+The pinned MediatR version is a learning-project choice. Package maintenance, licensing, compatibility and security should be reassessed before production use. Microsoft.Extensions.Logging.Abstractions and the test DI implementation are currently pinned to 11.0.0; dependency compatibility and vulnerability audit results must be verified locally.
 
-- Filtering.
-- Sorting.
-- Pagination.
-- Search criteria tracking.
-- Cancellation token tracking.
-- Repository exception simulation.
-- Search invocation counting.
+## Current limitations and next steps
 
-### Test Coverage Areas
+The application pipeline is implemented, but concrete persistence, transaction guarantees, persistent idempotency, optimistic concurrency, external order dispatch, authentication, account ownership and risk checks are not yet implemented.
 
-Application tests verify:
+Next: finalize transaction and outbox design, review the Application Layer, implement EF Core persistence, and introduce database integration tests. API, FIX, messaging and observability integration follow in later phases.
 
-- Successful use case execution.
-- Invalid application input.
-- Missing orders.
-- Invalid domain state transitions.
-- Dependency failures.
-- Cancellation token propagation.
-- Operation ordering.
-- DTO mapping and preservation.
-- Search criteria propagation.
-- Filtering and sorting behavior.
-- Pagination and empty search results.
-
-### Application Test Results
-
-| Test Class | Passed |
-|---|---:|
-| CreateOrderHandlerTests | 12 |
-| CancelOrderHandlerTests | 16 |
-| SubmitOrderHandlerTests | 16 |
-| ProcessExecutionHandlerTests | 27 |
-| GetOrderHandlerTests | 16 |
-| GetOrdersHandlerTests | 19 |
-| **Total** | **106** |
-
-### Solution Test Results
-
-Test execution date: 2026-11-30.
-
-| Test Project | Passed | Failed |
-|---|---:|---:|
-| TradeFlow.Domain.Tests | 78 | 0 |
-| TradeFlow.Application.Tests | 106 | 0 |
-| **Total** | **184** | **0** |
-
-Test success rate: 100%.
-
-### Running Tests
-
-Run all solution tests:
-
-```bash
-dotnet test
-```
-
-Run Application Layer tests:
-
-```bash
-dotnet test tests/TradeFlow.Application.Tests
-```
-
-Run GetOrdersHandler tests:
-
-```bash
-dotnet test --filter FullyQualifiedName~GetOrdersHandlerTests
-```
-
-### Testing Limitations
-
-Unit tests do not verify concrete database behavior.
-
-Filtering, sorting, and pagination tests using
-FakeOrderReadRepository verify application-level
-coordination and simulated repository behavior.
-
-Future integration tests must verify:
-
-- EF Core query translation.
-- SQL Server filtering semantics.
-- Database ordering and pagination.
-- Transaction boundaries.
-- Persistent concurrency control.
-- Database constraints.
-- Persistent execution idempotency.
-
-A 100% test success rate does not imply
-100% source code coverage.
-
-## Architecture Decisions
-
-- Use case-oriented application structure.
-- Manual CQRS implementation as the initial approach.
-- Separate command and query handlers.
-- Constructor-based dependency injection.
-- Specific repositories instead of generic repositories.
-- Separate read and write repository contracts.
-- Separate repository and unit of work contracts.
-- Domain entities remain responsible for business invariants.
-- DTOs isolate callers from domain aggregates.
-- Lightweight read models support paginated order lists.
-- Query validation occurs before repository execution.
-- Asynchronous operations support cooperative cancellation.
-- Application unit tests remain independent of infrastructure.
-- MediatR integration is planned as a later refactoring.
-- Separate physical read and write databases are not required.
-
-## Current Limitations
-
-- No concrete persistence implementation.
-- No transactional outbox.
-- No FIX order submission.
-- No external cancellation confirmation.
-- No RabbitMQ or MassTransit integration.
-- No authentication or account ownership validation.
-- No pre-trade risk validation.
-- No database transaction integration tests.
-- No persistent concurrency control.
-- No persistent request idempotency.
-- No persistent execution idempotency guarantees.
-- No centralized API exception handling.
-- No MediatR pipeline behaviors.
-- No measured code coverage baseline.
-
-## Next Steps
-
-### Step 19 — MediatR Integration
-
-- Introduce MediatR.
-- Configure dependency injection.
-- Migrate existing commands and queries.
-- Migrate existing application handlers.
-- Introduce pipeline behaviors.
-- Evaluate centralized validation.
-- Introduce application logging behaviors.
-- Preserve existing application behavior.
-- Run regression tests.
-- Update architecture documentation.
-
-### Subsequent Phases
-
-- Infrastructure Layer implementation.
-- EF Core and SQL Server persistence.
-- Database migrations.
-- Transaction management.
-- Optimistic concurrency control.
-- Transactional outbox.
-- Messaging integration.
-- FIX protocol integration.
-- ASP.NET Core Web API.
-- Integration testing.
-- Observability and monitoring.
-
-## Implementation Status
-
-The initial Application Layer implementation
-is complete.
-
-All six application use cases are implemented
-and covered by unit tests.
-
-The next development phase focuses on MediatR
-integration and application pipeline refactoring.
+[Back to project overview](../../README.md)
