@@ -1,5 +1,6 @@
 ﻿
 using FluentValidation;
+using FluentValidation.Results;
 using MediatR;
 
 namespace TradeFlow.Application.Common.Behaviors
@@ -31,14 +32,14 @@ namespace TradeFlow.Application.Common.Behaviors
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            var context = new ValidationContext<TRequest>(request);
-
-            var failures = new List<FluentValidation.Results.ValidationFailure>();
+            var failures = new List<ValidationFailure>();
 
             foreach (var validator in _validators)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 var result = await validator.ValidateAsync(
-                    context,
+                    request,
                     cancellationToken);
 
                 failures.AddRange(result.Errors);
