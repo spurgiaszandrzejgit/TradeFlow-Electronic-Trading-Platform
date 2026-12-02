@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+﻿
+using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using TradeFlow.Application.Common.Behaviors;
 
@@ -22,6 +23,9 @@ namespace TradeFlow.Application
             services.AddMediatR(configuration =>
             {
                 configuration.RegisterServicesFromAssembly(assembly);
+
+                configuration.AddOpenBehavior(
+                    typeof(LoggingBehavior<,>));
 
                 configuration.AddOpenBehavior(
                     typeof(ValidationBehavior<,>));
