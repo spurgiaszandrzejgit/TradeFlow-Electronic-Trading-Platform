@@ -431,3 +431,8 @@ FodyWeavers.xsd
 **/TestResults/
 coverage-report/
 coverage-report-final/
+
+# Local environment variables
+.env
+.env.*
+!.env.example
