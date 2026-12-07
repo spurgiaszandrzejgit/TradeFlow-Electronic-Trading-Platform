@@ -109,13 +109,14 @@ tests/
 docs/
   domain/
   application/
+  adr/
 TradeFlow.slnx
 global.json
 ```
 
 ## Testing
 
-The Step 19 test suite is expected to contain 295 cases. Counts below describe the planned baseline after the implemented test additions, not an independently verified test run or code coverage percentage.
+At `e681a56`, the Release build passed with warnings treated as errors. All 322 tests passed (78 Domain and 244 Application), with no skipped tests.
 
 | Test category | Cases |
 |---|---:|
@@ -124,7 +125,8 @@ The Step 19 test suite is expected to contain 295 cases. Counts below describe t
 | Request validator tests | 59 |
 | Pipeline behavior unit tests | 26 |
 | Application pipeline integration tests | 29 |
-| **Total** | **295** |
+| Pagination model tests | 27 |
+| **Total** | **322** |
 
 Application integration tests use real MediatR and dependency injection with fake persistence and logging. They verify dispatch, validation, execution order, cancellation and exception propagation. They do not establish database transaction guarantees or distributed reliability.
 
@@ -136,8 +138,8 @@ Prerequisites: .NET 10 SDK (see `global.json`) and Git. No database or message b
 git clone https://github.com/spurgiaszandrzejgit/TradeFlow-Electronic-Trading-Platform.git
 cd TradeFlow-Electronic-Trading-Platform
 dotnet restore TradeFlow.slnx
-dotnet build TradeFlow.slnx
-dotnet test TradeFlow.slnx
+dotnet build TradeFlow.slnx -c Release -warnaserror
+dotnet test TradeFlow.slnx -c Release --no-build
 ```
 
 Optional coverage and dependency audit:
@@ -152,9 +154,9 @@ dotnet list TradeFlow.slnx package --vulnerable --include-transitive
 | Phase | Status |
 |---|---|
 | Domain modeling and unit tests | Implemented |
-| Application use cases and MediatR pipeline (Steps 15–19) | Implemented; final verification pending |
-| Application finalization and transaction/outbox design | Next |
-| EF Core and SQL Server persistence | Planned |
+| Application use cases, MediatR pipeline and verification (Steps 15–20) | Complete |
+| Infrastructure project setup for EF Core and SQL Server (Step 21) | Next |
+| SQL persistence, concurrency control and transactional outbox | Planned |
 | ASP.NET Core API | Planned |
 | FIX gateway and exchange simulator | Planned |
 | RabbitMQ and MassTransit | Planned |
@@ -166,6 +168,8 @@ dotnet list TradeFlow.slnx package --vulnerable --include-transitive
 
 - [Domain Layer](docs/domain/order-aggregate.md) — aggregate, lifecycle and business rules.
 - [Application Layer](docs/application/application-layer.md) — use cases, pipeline, contracts and testing decisions.
+- [ADR 0001](docs/adr/0001-request-pipeline.md) — request dispatch and behavior order.
+- [ADR 0002](docs/adr/0002-persistence-boundary.md) — persistence contracts and save boundaries.
 
 ## Scope
 

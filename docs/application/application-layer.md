@@ -4,6 +4,8 @@ The Application Layer coordinates trading use cases and defines contracts for ex
 
 Steps 15–18 introduced manual CQRS. Step 19 migrated the existing handlers to MediatR and introduced centralized validation, logging and pipeline integration tests without changing domain ownership of business rules.
 
+Step 20 verified the pipeline and pagination model in Release. See [ADR 0001](../adr/0001-request-pipeline.md) for behavior order and [ADR 0002](../adr/0002-persistence-boundary.md) for save boundaries.
+
 ## Architecture
 
 ```mermaid
@@ -125,7 +127,7 @@ Cancellation tokens are forwarded through behaviors, handlers and persistence co
 
 ## Testing strategy
 
-| Test group | Expected cases | Purpose |
+| Test group | Passed cases | Purpose |
 |---|---:|---|
 | Handler unit tests | 103 | Use case orchestration and domain interaction |
 | Validator unit tests | 59 | Request validation rules |
@@ -135,14 +137,16 @@ Cancellation tokens are forwarded through behaviors, handlers and persistence co
 | Query pipeline tests | 6 | Query dispatch and validation |
 | Pipeline behavior tests | 5 | Registration and execution order |
 | Pipeline resilience tests | 10 | Cancellation and exception propagation |
-| **Application total** | **217** | |
+| PagedResult unit tests | 27 | Constructor guards, read-only snapshots and page navigation |
+| **Application total** | **244** | |
 
-Together with 78 Domain tests, the expected solution baseline is 295 cases. Confirm the actual count and outcome with a fresh test run; these figures are not measured code coverage.
+At `e681a56`, all 244 Application tests and 78 Domain tests passed in Release. The build completed with zero warnings and zero errors.
 
 `ApplicationTestContext` creates an isolated DI container and scope per test, using real application registrations and fake dependencies (`FakeOrderRepository`, `FakeOrderReadRepository`, `FakeUnitOfWork`, `FakeLogger<T>`). Direct handler tests intentionally bypass the pipeline; integration tests use `ISender`.
 
 ```bash
-dotnet test TradeFlow.slnx
+dotnet build TradeFlow.slnx -c Release -warnaserror
+dotnet test TradeFlow.slnx -c Release --no-build
 dotnet test tests/TradeFlow.Application.Tests/TradeFlow.Application.Tests.csproj --filter "FullyQualifiedName~TradeFlow.Application.Tests.Integration"
 ```
 
@@ -164,6 +168,6 @@ The pinned MediatR version is a learning-project choice. Package maintenance, li
 
 The application pipeline is implemented, but concrete persistence, transaction guarantees, persistent idempotency, optimistic concurrency, external order dispatch, authentication, account ownership and risk checks are not yet implemented.
 
-Next: finalize transaction and outbox design, review the Application Layer, implement EF Core persistence, and introduce database integration tests. API, FIX, messaging and observability integration follow in later phases.
+Step 21 starts the Infrastructure project for EF Core and SQL Server. Database integration tests should verify rollback, concurrent updates and duplicate execution handling. Before publishing messages, define how order changes and outbox records will commit together.
 
 [Back to project overview](../../README.md)
