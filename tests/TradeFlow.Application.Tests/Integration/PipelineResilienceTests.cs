@@ -240,8 +240,8 @@ namespace TradeFlow.Application.Tests.Integration
             Assert.Empty(context.OrderRepository.Orders);
 
             var error = Assert.Single(
-                logger.Entries.Where(
-                    entry => entry.Level == LogLevel.Error));
+                logger.Entries,
+                entry => entry.Level == LogLevel.Error);
 
             Assert.Equal(
                 nameof(InvalidOperationException),
@@ -285,8 +285,8 @@ namespace TradeFlow.Application.Tests.Integration
                 context.UnitOfWork.SaveChangesCallCount);
 
             Assert.Single(
-                logger.Entries.Where(
-                    entry => entry.Level == LogLevel.Error));
+                logger.Entries,
+                entry => entry.Level == LogLevel.Error);
 
             Assert.DoesNotContain(
                 logger.Entries,
@@ -328,8 +328,8 @@ namespace TradeFlow.Application.Tests.Integration
                 context.UnitOfWork.SaveChangesCallCount);
 
             Assert.Single(
-                logger.Entries.Where(
-                    entry => entry.Level == LogLevel.Error));
+                logger.Entries,
+                entry => entry.Level == LogLevel.Error);
 
             Assert.DoesNotContain(
                 logger.Entries,
@@ -356,8 +356,8 @@ namespace TradeFlow.Application.Tests.Integration
                 exception.OrderId);
 
             var warning = Assert.Single(
-                logger.Entries.Where(
-                    entry => entry.Level == LogLevel.Warning));
+                logger.Entries,
+                entry => entry.Level == LogLevel.Warning);
 
             Assert.Contains(
                 "was not found",

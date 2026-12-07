@@ -65,8 +65,8 @@ namespace TradeFlow.Application.Tests.Common.Behaviors
                 CancellationToken.None);
 
             var entry = Assert.Single(
-                _logger.Entries.Where(
-                    x => x.Level == LogLevel.Debug));
+                _logger.Entries,
+                x => x.Level == LogLevel.Debug);
 
             Assert.Equal(
                 "Request TestRequest started.",
@@ -82,8 +82,8 @@ namespace TradeFlow.Application.Tests.Common.Behaviors
                 CancellationToken.None);
 
             var entry = Assert.Single(
-                _logger.Entries.Where(
-                    x => x.Level == LogLevel.Information));
+                _logger.Entries,
+                x => x.Level == LogLevel.Information);
 
             Assert.Contains("completed", entry.Message);
 
@@ -99,8 +99,8 @@ namespace TradeFlow.Application.Tests.Common.Behaviors
                 CancellationToken.None);
 
             var entry = Assert.Single(
-                _logger.Entries.Where(
-                    x => x.Level == LogLevel.Information));
+                _logger.Entries,
+                x => x.Level == LogLevel.Information);
 
             Assert.Equal(
                 nameof(TestRequest),
@@ -122,8 +122,8 @@ namespace TradeFlow.Application.Tests.Common.Behaviors
                 CancellationToken.None);
 
             var entry = Assert.Single(
-                _logger.Entries.Where(
-                    x => x.Level == LogLevel.Information));
+                _logger.Entries,
+                x => x.Level == LogLevel.Information);
 
             var elapsedMs = Assert.IsType<long>(
                 entry.Properties["ElapsedMs"]);
@@ -151,8 +151,8 @@ namespace TradeFlow.Application.Tests.Common.Behaviors
             Assert.Same(exception, actual);
 
             var entry = Assert.Single(
-                _logger.Entries.Where(
-                    x => x.Level == LogLevel.Warning));
+                _logger.Entries,
+                x => x.Level == LogLevel.Warning);
 
             Assert.Contains("failed validation", entry.Message);
 
@@ -184,8 +184,8 @@ namespace TradeFlow.Application.Tests.Common.Behaviors
                     CancellationToken.None));
 
             var entry = Assert.Single(
-                _logger.Entries.Where(
-                    x => x.Level == LogLevel.Warning));
+                _logger.Entries,
+                x => x.Level == LogLevel.Warning);
 
             Assert.Equal(
                 2,
@@ -209,8 +209,8 @@ namespace TradeFlow.Application.Tests.Common.Behaviors
             Assert.Same(exception, actual);
 
             var entry = Assert.Single(
-                _logger.Entries.Where(
-                    x => x.Level == LogLevel.Warning));
+                _logger.Entries,
+                x => x.Level == LogLevel.Warning);
 
             Assert.Contains("was not found", entry.Message);
 
@@ -232,8 +232,8 @@ namespace TradeFlow.Application.Tests.Common.Behaviors
                     CancellationToken.None));
 
             var entry = Assert.Single(
-                _logger.Entries.Where(
-                    x => x.Level == LogLevel.Error));
+                _logger.Entries,
+                x => x.Level == LogLevel.Error);
 
             Assert.Equal(
                 nameof(InvalidOperationException),
@@ -340,8 +340,8 @@ namespace TradeFlow.Application.Tests.Common.Behaviors
                     CancellationToken.None));
 
             var entry = Assert.Single(
-                _logger.Entries.Where(
-                    x => x.Level == LogLevel.Error));
+                _logger.Entries,
+                x => x.Level == LogLevel.Error);
 
             Assert.Equal(
                 nameof(OperationCanceledException),

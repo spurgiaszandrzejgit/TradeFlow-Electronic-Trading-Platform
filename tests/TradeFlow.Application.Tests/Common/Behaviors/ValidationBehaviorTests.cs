@@ -169,14 +169,12 @@ namespace TradeFlow.Application.Tests.Common.Behaviors
             Assert.Equal(2, failures.Length);
 
             Assert.Single(
-                failures.Where(x =>
-                    x.PropertyName ==
-                    nameof(TestRequest.Symbol)));
+                failures,
+                x => x.PropertyName == nameof(TestRequest.Symbol));
 
             Assert.Single(
-                failures.Where(x =>
-                    x.PropertyName ==
-                    nameof(TestRequest.Quantity)));
+                failures,
+                x => x.PropertyName == nameof(TestRequest.Quantity));
         }
 
         [Fact]
