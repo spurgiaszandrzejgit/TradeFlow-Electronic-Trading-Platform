@@ -2,7 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using TradeFlow.Domain.Entities;
 
-namespace TradeFlow.Infrastructure.Persistence;
+namespace TradeFlow.Infrastructure.Persistence.Repositories;
 
 public sealed class TradeFlowDbContext : DbContext
 {
