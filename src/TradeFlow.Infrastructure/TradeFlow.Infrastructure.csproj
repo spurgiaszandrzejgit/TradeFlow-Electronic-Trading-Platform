@@ -8,11 +8,14 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
+
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.15">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -20,8 +23,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\src\TradeFlow.Application\TradeFlow.Application.csproj" />
-    <ProjectReference Include="..\src\TradeFlow.Domain\TradeFlow.Domain.csproj" />
+    <ProjectReference Include="..\TradeFlow.Application\TradeFlow.Application.csproj" />
+    <ProjectReference Include="..\TradeFlow.Domain\TradeFlow.Domain.csproj" />
   </ItemGroup>
 
 </Project>
+

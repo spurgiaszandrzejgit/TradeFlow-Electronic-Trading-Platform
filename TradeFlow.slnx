@@ -1,8 +1,8 @@
 <Solution>
   <Project Path="src/TradeFlow.Application/TradeFlow.Application.csproj" Id="85252bf9-dbdc-4a89-92e6-8685c738ace0" />
   <Project Path="src/TradeFlow.Domain/TradeFlow.Domain.csproj" Id="7a8a39d3-49fa-4b65-8d28-63335d594164" />
+  <Project Path="src/TradeFlow.Infrastructure/TradeFlow.Infrastructure.csproj" Id="5014aef7-17ed-4344-8a3d-fdac564f9740" />
   <Project Path="tests/TradeFlow.Application.Tests/TradeFlow.Application.Tests.csproj" Id="4a4e63cb-d920-441d-bf38-3478c8e7c4c0" />
   <Project Path="tests/TradeFlow.Domain.Tests/TradeFlow.Domain.Tests.csproj" Id="f2ee7645-42d2-4676-a5a9-0398a99d356d" />
   <Project Path="tests/TradeFlow.Infrastructure.IntegrationTests/TradeFlow.Infrastructure.IntegrationTests.csproj" Id="ec0377a5-8573-4f18-be22-4ee7f295e66b" />
-  <Project Path="TradeFlow.Infrastructure/TradeFlow.Infrastructure.csproj" Id="5014aef7-17ed-4344-8a3d-fdac564f9740" />
 </Solution>

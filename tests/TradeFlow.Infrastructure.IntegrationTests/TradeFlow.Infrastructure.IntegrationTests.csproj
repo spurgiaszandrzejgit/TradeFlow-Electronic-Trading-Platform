@@ -18,7 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TradeFlow.Application\TradeFlow.Application.csproj" />
-    <ProjectReference Include="..\..\TradeFlow.Infrastructure\TradeFlow.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\TradeFlow.Infrastructure\TradeFlow.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>
