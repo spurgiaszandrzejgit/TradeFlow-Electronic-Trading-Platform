@@ -1,5 +1,7 @@
 ﻿
+using Microsoft.EntityFrameworkCore;
 using TradeFlow.Application.Abstractions.Persistence;
+using TradeFlow.Application.Exceptions;
 using TradeFlow.Infrastructure.Persistence.Repositories;
 
 namespace TradeFlow.Infrastructure.Persistence;
@@ -18,6 +20,13 @@ internal sealed class UnitOfWork : IUnitOfWork
     public async Task SaveChangesAsync(
         CancellationToken cancellationToken = default)
     {
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            throw new ConcurrencyConflictException(exception);
+        }
     }
 }
