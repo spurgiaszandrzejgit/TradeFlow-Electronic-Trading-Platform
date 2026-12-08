@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using TradeFlow.Domain.Entities;
 
@@ -9,7 +10,25 @@ internal sealed class OrderConfiguration
 {
     public void Configure(EntityTypeBuilder<Order> builder)
     {
-        builder.ToTable("Orders");
+        builder.ToTable("Orders", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_Orders_Quantity",
+                "[Quantity] > 0");
+
+            table.HasCheckConstraint(
+                "CK_Orders_FilledQuantity",
+                "[FilledQuantity] >= 0 AND " +
+                "[FilledQuantity] <= [Quantity]");
+
+            table.HasCheckConstraint(
+                "CK_Orders_LimitPrice",
+                "([Type] = 'Limit' AND " +
+                "[LimitPrice] IS NOT NULL AND " +
+                "[LimitPrice] > 0) OR " +
+                "([Type] = 'Market' AND " +
+                "[LimitPrice] IS NULL)");
+        });
 
         // Primary key
         builder.HasKey(order => order.Id);
@@ -78,5 +97,23 @@ internal sealed class OrderConfiguration
         builder.Navigation(order => order.Executions)
             .HasField("_executions")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        // Indexes
+        builder.HasIndex(order => order.CreatedAt)
+            .HasDatabaseName("IX_Orders_CreatedAt");
+
+        builder.HasIndex(order => new
+        {
+            order.Status,
+            order.CreatedAt
+        })
+            .HasDatabaseName("IX_Orders_Status_CreatedAt");
+
+        builder.HasIndex(order => new
+        {
+            order.Symbol,
+            order.CreatedAt
+        })
+            .HasDatabaseName("IX_Orders_Symbol_CreatedAt");
     }
 }
