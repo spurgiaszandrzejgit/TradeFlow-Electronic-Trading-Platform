@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\src\TradeFlow.Application\TradeFlow.Application.csproj" />
     <ProjectReference Include="..\src\TradeFlow.Domain\TradeFlow.Domain.csproj" />
   </ItemGroup>
 
